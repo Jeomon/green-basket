@@ -12,11 +12,11 @@ export default defineConfig({
     },
   },
   pwa: {
-    name: 'Paper Basket',
-    shortName: 'paper_basket',
-    themeColor: '#fcc03f',
+    name: 'Green Basket',
+    shortName: 'green_basket',
+    themeColor: '#1e8049',
     backgroundColor:'#ffffff',
-    msTileColor: '#fcc03f',
+    msTileColor: '#1e8049',
     appleMobileWebAppCapable: 'yes',
     appleMobileWebAppStatusBarStyle: 'black',
     icons: [
@@ -52,7 +52,7 @@ export default defineConfig({
       display:'standalone',
       orientation:'portrait',
       background_color: '#ffffff',
-      description: '"Paper Basket" is your one-stop solution for hassle-free grocery shopping. Say goodbye to the long queues and tedious checkouts! With our progressive web app, you can browse, select, and purchase your groceries with ease, all from the comfort of your home.'
+      description: 'Green Basket is a grocery store you can shop yourself, or hand to an AI agent with a budget you control.'
     },
     workboxPluginMode: 'InjectManifest',
     workboxOptions: {
