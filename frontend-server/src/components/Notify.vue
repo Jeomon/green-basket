@@ -1,26 +1,30 @@
 <template>
-    <div class="fixed top-[10vh] w-[100vw] h-[90vh] bg-black/70 backdrop-blur-sm">
-        <div class="w-fit py-8 px-10 mx-[10%] md:mx-[20%] lg:mx-[30%] my-[4vh] text-center bg-slate-300 rounded-md">
+    <div class="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
+        <div class="card max-h-[85vh] w-full max-w-xl overflow-y-auto p-8 text-center shadow-lift">
             <div v-if="notify.role=='manager'">
-                <h1 class="text-3xl font-medium mb-4">Manager Account Verification</h1>
-                <h2 class="font-medium my-1 text-xl">Welcome to Paper Basket</h2>
-                <div class="my-3 text-justify text-lg italic">
-                    <p class="indent-4 my-1.5">Thank you for registering as a manager with our platform. Your sign-up request is currently under review by our administrative team. Our team is working diligently to process your request. Once approved, you'll have full access to our manager portal and its functionalities.</p>
-                    <p class="indent-4 my-1.5">You'll receive an email notification at the address provided during registration once your account is verified. This process helps ensure a secure environment for both our customers and our managerial staff.</p>
-                    <p class="indent-4 my-1.5">Thank you for your patience and understanding. Should you have any queries or require further assistance, please don't hesitate to reach out to our support team.</p>
+                <span class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+                    <svg class="h-7 w-7" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                </span>
+                <h1 class="text-2xl font-bold text-slate-800">Manager account under review</h1>
+                <h2 class="mt-1 font-medium text-slate-500">Welcome to Green Basket</h2>
+                <div class="mt-4 space-y-3 text-left text-slate-600">
+                    <p>Thank you for registering as a manager. Your sign-up request is with our administrative team. Once approved you will have full access to the manager portal.</p>
+                    <p>You will get an email at the address you registered with as soon as your account is verified.</p>
+                    <p>If you have any questions, please reach out to our support team.</p>
                 </div>
             </div>
             <div v-if="notify.role=='customer'">
-                <h1 class="text-3xl font-medium mb-4">Almost Ready to Shop!</h1>
-                <h2 class="font-medium my-1 text-xl">Welcome to Paper Basket</h2>
-                <div class="my-3 text-justify text-lg italic">
-                    <p class="indent-4 my-1.5">Thanks for joining our grocery community! To ensure fresh and secure shopping, we've sent a verification email to your inbox.</p>
-                    <p class="indent-4 my-1.5">Just tap on the link inside to start filling your cart with delicious finds. If you don't spot our email, give your spam folder a quick check. Happy shopping!</p>
+                <span class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-green-100 text-green-700">
+                    <svg class="h-7 w-7" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" /></svg>
+                </span>
+                <h1 class="text-2xl font-bold text-slate-800">Almost ready to shop</h1>
+                <h2 class="mt-1 font-medium text-slate-500">Welcome to Green Basket</h2>
+                <div class="mt-4 space-y-3 text-left text-slate-600">
+                    <p>We have sent a verification email to your inbox. Tap the link inside to start filling your basket.</p>
+                    <p>If you do not see it, check your spam folder.</p>
                 </div>
             </div>
-            <div class="flex flex-row space-x-6 justify-center mt-6 mb-4">
-                <span @click="onDisable" class="cursor-pointer bg-green-600 shadow-md px-3 py-2 rounded-md font-medium">Back to Home</span>
-            </div>
+            <button type="button" @click="onDisable" class="btn-primary mt-6">Back to home</button>
         </div>
     </div>
 </template>

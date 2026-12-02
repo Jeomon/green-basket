@@ -1,50 +1,50 @@
 <template>
-    <div class="bg-slate-200 w-full min-h-[90vh] relative top-[10vh]">
-        <div class="absolute top-[15vh] left-0 right-0 mx-auto w-full max-w-4xl py-6 px-6 bg-slate-100 shadow-md rounded-md">
-            <h1 class="text-4xl mt-2 mb-4 px-1 sm:px-3 text-slate-700">Update Profile</h1>
+    <div class="px-1 py-2 sm:px-2">
+        <div class="card mx-auto w-full max-w-4xl p-6 sm:p-8">
+            <h1 class="page-title mb-4">Update Profile</h1>
             <form @submit.prevent="submit" class="w-full text-lg" method="post" enctype="multipart/form-data" action="/">  
                 <div class="flex flex-wrap">
                     <div class="w-full md:w-1/3 px-3 mb-6">
-                        <label class="uppercase tracking-wide text-slate-600 text-xs font-bold mb-2">First Name</label>
-                        <input v-model="form.first_name" type="text" class="bg-slate-200 px-2 appearance-none w-full text-slate-500 leading-tight focus:outline-none h-10"/>
+                        <label class="field-label">First Name</label>
+                        <input v-model="form.first_name" type="text" class="field"/>
                     </div>
                     <div class="w-full md:w-1/3 px-3 mb-6">
-                        <label class="uppercase tracking-wide text-slate-600 text-xs font-bold mb-2">Last Name</label>
-                        <input v-model="form.last_name" type="text" class="bg-slate-200 px-2 appearance-none w-full text-slate-500 leading-tight focus:outline-none h-10"/>
+                        <label class="field-label">Last Name</label>
+                        <input v-model="form.last_name" type="text" class="field"/>
                     </div>
                     <div class="w-full md:w-1/3 px-3 mb-6">
-                        <label class="uppercase tracking-wide text-slate-600 text-xs font-bold mb-2">Profile Picture</label>
-                        <input type="file" @change="imageLoader($event)" accept="image/*" class="appearance-none w-full text-slate-500 leading-tight focus:outline-none h-10"/>
+                        <label class="field-label">Profile Picture</label>
+                        <input type="file" @change="imageLoader($event)" accept="image/*" class="field"/>
                     </div>
                     <div class="w-full md:w-1/4 mb-2 px-3">
-                        <label class="block uppercase tracking-wide text-slate-600 text-xs font-bold mb-2">Gender</label>
-                        <ul class="uppercase flex flex-row space-x-2 mt-4 font-medium w-full text-lg text-slate-500 leading-tight focus:outline-none h-10">
-                            <li><input id="gender-0" v-model="form.gender" name="gender" type="radio" value="male"> <label for="gender-0">Male</label></li>
-                            <li><input id="gender-1" v-model="form.gender" name="gender" type="radio" value="female"> <label for="gender-1">Female</label></li>
+                        <label class="field-label">Gender</label>
+                        <ul class="mt-3 flex flex-row gap-4 text-sm font-medium text-slate-600">
+                            <li class="flex items-center gap-1.5"><input class="h-4 w-4 border-slate-300 text-green-600 focus:ring-green-600" id="gender-0" v-model="form.gender" name="gender" type="radio" value="male"> <label for="gender-0">Male</label></li>
+                            <li class="flex items-center gap-1.5"><input class="h-4 w-4 border-slate-300 text-green-600 focus:ring-green-600" id="gender-1" v-model="form.gender" name="gender" type="radio" value="female"> <label for="gender-1">Female</label></li>
                         </ul>
                     </div>
                     <div class="w-full md:w-1/4 px-3 mb-6">
-                        <label class="block uppercase tracking-wide text-slate-600 text-xs font-bold mb-2">Pin Code</label>
-                        <input v-model.number="form.pin_code" type="text" class="bg-slate-200 px-2 w-full text-slate-500 leading-tight focus:outline-none h-10"/>
+                        <label class="field-label">Pin Code</label>
+                        <input v-model.number="form.pin_code" type="text" class="field"/>
                     </div>
                     <div class="w-full md:w-1/4 px-3 mb-6">
-                        <label class="block uppercase tracking-wide text-slate-600 text-xs font-bold mb-2">Date of Birth</label>
-                        <input v-model="form.dob" type="date" class="bg-slate-200 px-2 w-full text-slate-500 leading-tight focus:outline-none h-10"/>
+                        <label class="field-label">Date of Birth</label>
+                        <input v-model="form.dob" type="date" class="field"/>
                     </div>
                     <div class="w-full md:w-1/4 px-3 mb-6">
-                        <label class="block uppercase tracking-wide text-slate-600 text-xs font-bold mb-2">Mobile No.</label>
-                        <input v-model.number="form.mobile_no" type="text" class="bg-slate-200 px-2 w-full text-slate-500 leading-tight focus:outline-none h-10"/>
+                        <label class="field-label">Mobile No.</label>
+                        <input v-model.number="form.mobile_no" type="text" class="field"/>
                     </div>
                     <div class="w-full md:w-1/3 px-3 mb-6">
-                        <label class="block uppercase tracking-wide text-slate-600 text-xs font-bold mb-2">E-mail</label>
-                        <input v-model="form.email" type="email" class="bg-slate-200 px-2 w-full text-slate-500 leading-tight focus:outline-none h-10"/>
+                        <label class="field-label">E-mail</label>
+                        <input v-model="form.email" type="email" class="field"/>
                     </div>
                     <div class="w-full md:w-2/3 px-3 mb-6">
-                        <label class="block uppercase tracking-wide text-slate-600 text-xs font-bold mb-2">Address</label>
-                        <input v-model="form.address" type="text" class="bg-slate-200 px-2 w-full text-slate-500 leading-tight focus:outline-none h-10"/>
+                        <label class="field-label">Address</label>
+                        <input v-model="form.address" type="text" class="field"/>
                     </div>        
                     <div class="w-full px-3">
-                        <input type="submit" value="Edit Profile" class="h-fit my-auto font-medium cursor-pointer bg-slate-500 text-slate-300 text-lg p-2 rounded-md"/>
+                        <input type="submit" value="Edit Profile" class="btn-primary cursor-pointer"/>
                     </div>
                 </div>
             </form>

@@ -1,9 +1,8 @@
 <template>
-    <div class="w-full mt-[10%] text">
-        <img class="mx-auto w-[40vh]" src="../../assets/404.svg" alt="404 error">
-        <div class="text-center font-medium">
-            <p class="text-xl">We can't seem to find the page you're lookin for...</p>
-            <RouterLink :to="{name: 'home'}" class="text-lg text-blue-500 hover:underline underline-offset-2 decoration-2">Go back to Home page</RouterLink>
-        </div>
+    <div class="mx-auto flex min-h-[calc(100vh-4rem)] max-w-md flex-col items-center justify-center px-6 text-center">
+        <img class="w-64" src="../../assets/404.svg" alt="">
+        <h1 class="mt-6 text-2xl font-bold text-slate-800">We cannot find that page</h1>
+        <p class="mt-2 text-slate-500">The link may be old, or the page may have moved.</p>
+        <RouterLink :to="{name: 'home'}" class="btn-primary mt-6">Back to the store</RouterLink>
     </div>
 </template>

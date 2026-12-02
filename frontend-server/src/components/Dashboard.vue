@@ -1,22 +1,23 @@
 <template>
-    <div class="fixed left-0 top-[10vh] flex flex-col w-[40%] sm:w-[30%] lg:w-[20%] h-[90vh]">
-        <div class="grid grid-rows-10 w-full h-full">
-            <div class="row-span-8 bg-slate-300 w-full h-full flex flex-col-reverse items-center justify-start">
-                <div v-if="user" class="text-center">
-                    <img class="mx-auto my-1 w-20 h-20 sm:w-24 sm:h-24 rounded-full" :src="'http://127.0.0.1:5000/user/static/'+user.profile_image" alt="profile image of user">
-                    <p class="text-xl mt-4">{{ wishMessage }},</p>
-                    <h1 class="text-xl md:text-2xl font-medium">{{ `${user.first_name} ${user.last_name}` }}</h1>
+    <div class="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:flex-row lg:px-8">
+        <aside class="w-full shrink-0 lg:w-64">
+            <div class="card p-5 lg:sticky lg:top-20">
+                <div v-if="user" class="flex items-center gap-3 border-b border-slate-200 pb-4">
+                    <img class="h-14 w-14 rounded-full object-cover ring-2 ring-green-100" :src="$api+'user/static/'+user.profile_image" alt="">
+                    <div class="min-w-0">
+                        <p class="text-xs text-slate-500">{{ wishMessage }}</p>
+                        <p class="truncate font-semibold text-slate-800">{{ `${user.first_name} ${user.last_name}` }}</p>
+                        <span class="badge-green mt-0.5 capitalize">{{ user.role }}</span>
+                    </div>
                 </div>
+                <nav class="mt-3 flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible" aria-label="Dashboard">
+                    <slot name="menu"></slot>
+                </nav>
             </div>
-            <!-- menu -->
-            <slot name="menu">
-            </slot>
-        </div>
-    </div>
-    <div class="absolute w-[60%] sm:w-[70%] lg:w-[80%] top-0 right-0">
-        <!-- content -->
-        <slot name="content">
-        </slot>
+        </aside>
+        <section class="min-w-0 flex-1">
+            <slot name="content"></slot>
+        </section>
     </div>
 </template>
 <script>

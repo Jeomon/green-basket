@@ -1,56 +1,56 @@
 <template>
-    <div class="relative w-full bg-slate-200 min-h-[90vh] top-[10vh]">
-        <div class="flex flex-col mx-6">
-            <div class="w-full py-3 px-3 bg-slate-100 my-10 shadow-md">
-                <h1 class="text-center sm:text-left text-4xl text-slate-700">Category Section</h1>
+    <div>
+        <div class="flex flex-col">
+            <div class="card-pad mb-6">
+                <h1 class="page-title mb-4">Category Section</h1>
             </div>
         </div>
         <div class="flex md:flex-row flex-col md:justify-between items-center space-y-2 mx-6">
-            <div class="my-2 flex flex-row shadow-sm rounded-md overflow-hidden">
-                <input @keyup="onTyping" class="sm:w-[30vw] md:w-[25vw] lg:w-[20vw] max-w-md px-3 h-10 bg-slate-100 outline-none text-slate-500 font-medium placeholder:text-slate-400 placeholder:font-medium" placeholder="Find Category Here" type="search" name="category">
-                <button>
-                    <svg class="p-2 text-slate-400 bg-slate-700 hover:text-slate-300 w-10 h-10" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                        <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd" />
-                    </svg>
-                </button>
+            <div class="input-group my-2 w-full sm:w-80">
+                <input @keyup="onTyping" placeholder="Find Category Here" type="search" name="category">
+                <button type="button" aria-label="Search"><svg class="h-5 w-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd" /></svg></button>
             </div>
-            <div class="flex flex-row items-center space-x-1 cursor-pointer">
+            <div class="flex flex-row items-center gap-1">
                 <svg class="w-6 h-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v6m3-3H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>                            
-                <RouterLink :to="{name: 'admin_add_category'}" class="text-xl text-slate-600 font-medium">Add Category</RouterLink>
+                <RouterLink :to="{name: 'admin_add_category'}" class="btn-primary">Add Category</RouterLink>
             </div>
         </div>
         <div class="overflow-x-auto">
-            <div class="inline-block min-w-full py-2 sm:px-6 lg:px-8">
+            <div class="block w-full">
                 <div class="overflow-hidden">
-                    <table class="w-[75vw] text-sm font-light text-center">
-                        <thead class="border-b-2 border-neutral-500 text-base">
+                    <table class="table-clean text-center">
+                        <thead>
                             <tr class="text-slate-600  uppercase">
-                                <th scope="col" class="px-5 py-3">Category Name</th>
-                                <th scope="col" class="px-5 py-3">Consumable</th>
-                                <th scope="col" class="px-5 py-3">Vegetarian</th>
-                                <th scope="col" class="px-5 py-3">Update Category</th>
-                                <th scope="col" class="px-5 py-3">Delete Category</th>
+                                <th scope="col">Category Name</th>
+                                <th scope="col">Consumable</th>
+                                <th scope="col">Vegetarian</th>
+                                <th scope="col">Update Category</th>
+                                <th scope="col">Delete Category</th>
                             </tr>
                         </thead>
                         <tbody v-if="categories&&categories.length">
                             <tr v-for="category in categories" :key="category.id" class="category border-b border-slate-400 font-medium text-base">
-                                <td class="whitespace-nowrap px-5 py-4">{{ category.name }}</td>
-                                <td class="whitespace-nowrap px-5 py-4">{{ category.consumable }}</td>
-                                <td class="whitespace-nowrap px-5 py-4">{{ category.vegetarian }}</td>
-                                <td class="whitespace-nowrap px-6 py-4">
-                                    <RouterLink :to="{name: 'admin_update_category',params: {id: category.id}}" class="p-2 bg-green-500 rounded-md shadow-md hover:text-white">Update</RouterLink>
+                                <td class="whitespace-nowrap">{{ category.name }}</td>
+                                <td class="whitespace-nowrap">{{ category.consumable }}</td>
+                                <td class="whitespace-nowrap">{{ category.vegetarian }}</td>
+                                <td class="whitespace-nowrap">
+                                    <RouterLink :to="{name: 'admin_update_category',params: {id: category.id}}" class="btn-primary btn-sm">Update</RouterLink>
                                 </td>
-                                <td class="whitespace-nowrap px-6 py-4">
-                                    <span @click="onDelete($event,category.id)" class="cursor-pointer p-2 bg-red-500 rounded-md shadow-md hover:text-white">Delete</span>
+                                <td class="whitespace-nowrap">
+                                    <span @click="onDelete($event,category.id)" class="btn-danger btn-sm cursor-pointer">Delete</span>
                                 </td>
                             </tr>
                         </tbody>
-                        <div v-else class="absolute flex flex-col w-full justify-center mt-[15vh]">
+                        <tbody v-else>
+<tr><td colspan="99" class="!py-16 text-center">
+<div class="flex flex-col items-center justify-center">
                             <img class="w-20 h-auto mx-auto opacity-70" src="../../../assets/empy-box.png" alt="empty box">
-                            <h1 class="text-xl text-center my-0.5 w-full font-medium text-slate-500 opacity-80">No categories found...</h1>
+                            <h1 class="mt-2 text-center font-medium text-slate-500">No categories found...</h1>
                         </div>
+</td></tr>
+</tbody>
                     </table>
                 </div>
             </div>
