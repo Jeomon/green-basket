@@ -7,11 +7,14 @@ import auth from './auth'
 import './registerServiceWorker'
 import '../src/assets/style.css'
 
-axios.defaults.baseURL='http://127.0.0.1:5000/'
+const API_URL=(process.env.VUE_APP_API_URL||'http://127.0.0.1:5000/').replace(/\/?$/,'/')
+axios.defaults.baseURL=API_URL
 axios.defaults.headers.common['Content-Type']='application/json'
-axios.defaults.headers.common['Access-Control-Allow-Origin']='http://127.0.0.1:5000'
+axios.defaults.headers.common['Access-Control-Allow-Origin']=API_URL.replace(/\/$/,'')
 axios.interceptors.request.use(config => {
     config.headers["Authentication-Token"] = auth.getToken()
     return config
 })
-createApp(App).use(store).use(router).mount('#app')
+const app=createApp(App)
+app.config.globalProperties.$api=API_URL   // where the backend serves images and graphs from
+app.use(store).use(router).mount('#app')
