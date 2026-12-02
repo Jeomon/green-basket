@@ -206,3 +206,33 @@ Recommendation: build the remote MCP server first (it covers the stated "identit
 - https://modelcontextprotocol.io/docs/learn/architecture
 - https://github.com/webmachinelearning/webmcp (README and `implementation-status.md`)
 - https://developer.chrome.com/blog/webmcp-epp
+
+---
+
+## Build status
+
+Built and verified (backend tests: 32 passing; `mcp-server/demo.py` run against the live servers; the Vue page driven in a browser):
+
+| Plan item | State |
+|---|---|
+| Foundations | Done. Real 401/403/404 status codes (and JSON instead of a login redirect), one database, secrets from environment, stock check, `/review/sentiment` needs a login, sandbox mode without Redis/Celery/MailHog, `seed.py`. |
+| 1. Identity and delegation | Done. Per-agent token, only its hash stored, shown once, revocable, expiring. Endpoints under `/me/delegations`. |
+| 2. Permissions | Done. Scopes `catalog:read`, `cart:read`, `cart:write`, `order:place`, `order:read`; per-order and total caps; over-cap checkout returns `approval_required` and the person approves or rejects. An approval is void if the cart changed after the agent asked. |
+| 3. Agent interface | Done except OpenAPI. Structured errors, filtered and paginated search without reviews, remote MCP server (Streamable HTTP, 11 tools). **No `/openapi.json` yet.** |
+| 4. Payments | Done with a mock wallet. Idempotency keys required, checks before any write, stock and balance guarded in SQL, HMAC-signed receipts. |
+| 6. Audit log | Done. Denied and failed calls are recorded as well as successes; shown in the page. |
+| Vue page | Done. Dashboard > AI Agents: wallet, approvals (refreshes every 4 s), create and revoke access, activity. |
+| 5. Memory, 7. Test harness, 8. WebMCP | Not started. The 32 backend tests and `demo.py` cover part of 7. |
+
+### Known gaps
+- **OAuth is not implemented.** The MCP server validates the delegation token directly (`Authorization: Bearer` or `x-api-key`). It advertises OAuth protected-resource metadata through the SDK, but there is no authorization server behind it, so a connector must use the "fixed header" option, not "Sign in". Building the authorization server is the next large item.
+- **Not tested against Claude's connector dialog.** The MCP server was exercised with the MCP Python client only. A real connector needs the HTTPS tunnel on port 443.
+- **The wallet is a mock.** There is no payment provider.
+- **Cart quantities are whole numbers**, though some products are sold by weight in the catalog.
+- **The old Paper Basket paths were not re-tested** beyond the person's own checkout (`DELETE /cart/order`), which now needs a funded wallet. Signup, manager and admin screens, and the Celery jobs were not run.
+- The cap check and the write are in one request, but SQLite serialises writers; with a different database the stock and wallet `UPDATE ... WHERE` guards still hold, the idempotency unique constraint is what stops a double charge.
+
+### Frontend refresh
+The Vue app was restyled as Green Basket: a real Tailwind 3 build (`tailwind.config.js`, `postcss.config.js`) replaced the frozen 35 KB `style.css`, with Inter as the font and shared classes (`btn-*`, `card`, `field`, `badge-*`, `table-clean`) in `src/assets/style.css`. The `slate` and `green` colour scales are redefined in the Tailwind config, so views not rewritten by hand still pick up the palette. Rewritten by hand: navbar, footer, basket drawer, flash and notify messages, home, product list, search and category results, product detail, product card, error pages, the dashboards and the AI Agents page. Sign-in, sign-up, profile, password, delete-account and the manager and admin tables were converted by pattern.
+
+Checked in a browser: home, product list, product detail, category and search results, sign-in, sign-up, forgot password, 404, the customer, manager and admin dashboards, the basket drawer, a 390 px wide viewport (no horizontal overflow on home or product list) and a production build. Not checked: reset-password, manager and customer sign-up submission, add/update product submission, delete modals, update-category pages, trend-analysis graphs with data, and the offline page. Product images are still the single placeholder. The price-range filters were removed from the sidebar (they were non-functional dollar buckets); supplier and origin filters remain.

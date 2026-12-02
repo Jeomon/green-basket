@@ -1,6 +1,49 @@
-# Welcome to Paper Basket (Grocery Store App)
-Paper Basket is a web app with automated mailing capability. It's used for purchasing groceries, which has one 
-admin, with multiple store managers and customers. Admin adds or removes categories and checks new store manager sign-ups and requests from store manager regarding category modifications. Customers can purchase from the store. Store managers can add new products and make requests regarding categories.
+# Green Basket: a grocery store an AI agent can safely buy from
+
+Green Basket started as the Paper Basket grocery app (one admin, store managers, customers) and adds what an
+agent needs to shop for a person: a limited, revocable delegation instead of a password, spend caps with a
+human approval step, a wallet, idempotent checkout with signed receipts, an audit log, and a remote MCP server.
+See `AGENT_FIRST_PLAN.md` for the reasoning and what is still to do.
+
+## Quick start (sandbox: no Redis, Celery worker or mail server)
+Needs Python 3.13 and Node. Run each block in its own terminal.
+
+```shell
+# 1. Backend on http://127.0.0.1:5000 (set GB_PORT=5055 if something else holds 5000; macOS AirPlay Receiver does)
+cd backend-server
+uv venv --python 3.13 .venv && uv pip install --python .venv/bin/python -r requirements.txt
+.venv/bin/python seed.py            # 20 products, customer asha@greenbasket.local / demo123 with a 2000 INR wallet
+.venv/bin/python app.py production
+
+# 2. MCP server on http://127.0.0.1:8811/mcp (the agents' door)
+cd mcp-server
+uv venv --python 3.13 .venv && uv pip install --python .venv/bin/python -r requirements.txt
+.venv/bin/python server.py
+
+# 3. Store front on http://127.0.0.1:8080  (sign in as the customer, open Dashboard > AI Agents)
+#    VUE_APP_API_URL points it at the backend (default http://127.0.0.1:5000/)
+cd frontend-server
+npm install && VUE_APP_API_URL=http://127.0.0.1:5000/ npm run serve
+```
+
+`GB_SANDBOX=0` switches to the full stack (Redis, Celery, MailHog) and then requires `GB_SECRET_KEY`,
+`GB_PASSWORD_SALT`, `GB_ADMIN_PASSWORD` and `GB_RECEIPT_KEY` to be set.
+If `npm install` fails with a `--cwd` error, a different `sh` is first on your PATH: use `npm install --script-shell=/bin/sh`.
+
+## Try it
+```shell
+cd mcp-server && .venv/bin/python demo.py   # a scripted agent plays the whole demo through MCP and asserts each guard
+cd backend-server && .venv/bin/python -m pytest tests   # 32 tests of the agent API
+```
+
+## How an agent connects
+1. The person opens **Dashboard > AI Agents**, picks what the agent may do and its caps, and gets a token once.
+2. The agent calls the MCP server with `Authorization: Bearer <token>` or `x-api-key: <token>`.
+   A Claude custom connector needs a public HTTPS address on port 443, so put a tunnel in front of port 8811
+   and start the server with `GB_MCP_PUBLIC_URL` and `GB_MCP_ALLOWED_HOSTS` set to the tunnel's address.
+3. The same rules apply on the plain HTTP API at `/agent/v1/*` (products, cart, checkout, approvals, receipts).
+
+The rest of this file is the original Paper Basket documentation, parts of which are out of date.
 
 ## DB Diagram
 <img src="./DB-diagram.svg" alt="DB Diagram">
