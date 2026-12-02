@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Node
+node_modules/
+frontend-server/dist/
+
+# Runtime data and secrets
+.env
+*.sqlite3
+backend-server/celerybeat-schedule*
+backend-server/temp/
