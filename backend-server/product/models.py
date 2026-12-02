@@ -4,7 +4,6 @@ from user.models import User
 from category.models import Category
 
 class Product(db.Model):
-    __bind_key__='product'
     id=db.Column("product_id",db.String,primary_key=True)
     name=db.Column("name",db.String,nullable=False)
     product_image=db.Column("product_image",db.String,nullable=True)

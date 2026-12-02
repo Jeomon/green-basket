@@ -28,24 +28,41 @@ from category.models import Category
 from cart.models import Cart
 from order.models import Order
 from review.models import Review
+from agent.models import Delegation,Approval,AuditLog,WalletTransaction,CheckoutRecord
 
 user_datastore=SQLAlchemyUserDatastore(db,User,Role)
-Security(app,user_datastore)
+security=Security(app,user_datastore)
+
+# Flask-Security redirects an unauthenticated request to a login page (302). This is an API:
+# answer with the status code instead.
+@security.unauthn_handler
+def unauthenticated(mechanisms=None,headers=None):
+    return jsonify({'error_code': 401,
+                    'description': 'Authentication failed. Please check your credentials or obtain a valid token.'}),401
+
+@security.unauthz_handler
+def unauthorized_role(func_name,params):
+    return jsonify({'error_code': 403,
+                    'description': 'Access forbidden. You do not have the necessary permissions to access this resource.'}),403
 
 class ContextTask(Task):
     def __call__(self,*args,**kwargs):
         with app.app_context():
             return self.run(*args,**kwargs)
 
-celery=Celery(app.name,task_cls=ContextTask,broker='redis://localhost:6379/0',backend='redis://localhost:6379/1',
-              enable_utc=False,broker_connection_retry_on_startup=True,timezone='Asia/Kolkata')
+if Config.SANDBOX:
+    # No Redis: the broker and result backend live in memory and tasks run inline.
+    celery=Celery(app.name,task_cls=ContextTask,broker='memory://',backend='cache+memory://',
+                  enable_utc=False,timezone='Asia/Kolkata')
+else:
+    celery=Celery(app.name,task_cls=ContextTask,broker='redis://localhost:6379/0',backend='redis://localhost:6379/1',
+                  enable_utc=False,broker_connection_retry_on_startup=True,timezone='Asia/Kolkata')
 celery.config_from_object(app.config)
 celery.set_default()
-app.extensions['celery']=celery    
+app.extensions['celery']=celery
 
 with app.app_context():
     db.create_all()
-    db.create_all(bind_key=['product','order'])
     roles=[{'name': 'Customer', 'description': 'Can search, buy, review products and much more.'},
           {'name': 'Admin', 'description': 'Can monitor the activities in the application'},
           {'name': 'Manager', 'description': 'Add or remove also edit categories, products, etc.'}]
@@ -60,7 +77,7 @@ with app.app_context():
             'last_name': '',"profile_image": "default.png",
             "gender":"male","dob": datetime.date(datetime.today()),
             "address": "","mobile_no": "","pin_code": "",
-            "email": 'admin@paperbasket.com',"password": bcrypt.generate_password_hash('123'),
+            "email": 'admin@paperbasket.com',"password": bcrypt.generate_password_hash(Config.ADMIN_PASSWORD),
             'signin_date': datetime.date(datetime.today()),"active": True,
             "roles": [role],"products": []
         }
@@ -68,26 +85,28 @@ with app.app_context():
     db.session.commit()
     cache.clear()
 
+# The status code is part of the answer: a client that only looks at the HTTP status
+# (an agent, a proxy) must be able to tell a failure from a success.
 @app.errorhandler(401)
 def unauthorized(error):
     return jsonify({
         'error_code': 401,
         'description': 'Authentication failed. Please check your credentials or obtain a valid token.'
-    })
+    }),401
 
 @app.errorhandler(403)
 def forbidden(error):
     return jsonify({
         'error_code': 403,
         'description': 'Access forbidden. You do not have the necessary permissions to access this resource.'
-    })
+    }),403
 
 @app.errorhandler(404)
 def not_found(error):
     return jsonify({
         'error_code': 404,
         'description': 'Resource not found. The requested resource could not be located on the server.'
-    })
+    }),404
 
 
 from application.routes import application
@@ -104,6 +123,9 @@ from order.routes import order
 app.register_blueprint(order)
 from review.routes import review
 app.register_blueprint(review)
+from agent.routes import agent_api,human_api
+app.register_blueprint(agent_api)
+app.register_blueprint(human_api)
 
 @celery.on_after_configure.connect
 def setup_periodic_tasks(sender, **kwargs):

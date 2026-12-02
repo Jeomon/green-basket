@@ -32,6 +32,7 @@ def get_reviews_by_product(product_id):
                     'reviews': data})
 
 @review.post('/sentiment')
+@auth_token_required
 def sentiment():
     formData=request.get_json()
     user_id=formData.get('user_id')
