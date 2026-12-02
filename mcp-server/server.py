@@ -1,0 +1,174 @@
+'''Green Basket as a remote MCP server (Streamable HTTP).
+
+A Claude custom connector, or any MCP client, points at https://<host>/mcp and presents the
+delegation token the person created in Green Basket, as "Authorization: Bearer <token>" or
+"x-api-key: <token>". This server holds no rules of its own: it forwards each tool call to the
+Green Basket agent API, which enforces scopes, spend caps, idempotency and the audit log.
+
+    GB_API_URL=http://127.0.0.1:5000 python server.py
+'''
+import json
+import os
+import time
+
+import httpx
+import uvicorn
+from mcp.server.auth.middleware.auth_context import get_access_token
+from mcp.server.auth.provider import AccessToken
+from mcp.server.auth.settings import AuthSettings
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.transport_security import TransportSecuritySettings
+from mcp.types import ToolAnnotations
+
+API_URL=os.environ.get('GB_API_URL','http://127.0.0.1:5000').rstrip('/')
+PUBLIC_URL=os.environ.get('GB_MCP_PUBLIC_URL','http://127.0.0.1:8811').rstrip('/')
+HOST=os.environ.get('GB_MCP_HOST','127.0.0.1')
+PORT=int(os.environ.get('GB_MCP_PORT','8811'))
+# Host headers accepted by the DNS-rebinding check. Add the tunnel's host name when exposing the server.
+ALLOWED_HOSTS=['127.0.0.1:*','localhost:*']+[h.strip() for h in os.environ.get('GB_MCP_ALLOWED_HOSTS','').split(',') if h.strip()]
+
+_http=httpx.AsyncClient(base_url=API_URL,timeout=20)
+
+class GreenBasketTokenVerifier:
+    '''A token is valid when the Green Basket API accepts it. Nothing is cached, so revoking a
+    delegation takes effect on the next request.'''
+    async def verify_token(self,token):
+        try:
+            response=await _http.get('/agent/v1/me',headers={'Authorization':f'Bearer {token}'})
+        except httpx.HTTPError:
+            return None
+        if response.status_code!=200:
+            return None
+        me=response.json()
+        return AccessToken(token=token,client_id=me['agent_name'],scopes=me['scopes'],
+                           expires_at=int(time.time())+60,resource=PUBLIC_URL+'/mcp')
+
+mcp=MCPServer(
+    'Green Basket',
+    instructions=(
+        'Green Basket is a grocery store. You act for a person who gave you a limited, revocable '
+        'delegation: a spend cap, an expiry and a list of allowed actions. Call get_budget first. '
+        'Search the catalog, put items in the cart, then call checkout with an idempotency_key you '
+        'generate once per purchase and reuse if you have to retry. If checkout returns '
+        'status "approval_required", the purchase is over your limits: tell the person, then call '
+        'check_approval until it is approved or rejected. Never try to get around a limit.'),
+    token_verifier=GreenBasketTokenVerifier(),
+    auth=AuthSettings(issuer_url=API_URL,resource_server_url=PUBLIC_URL+'/mcp',
+                      validate_token_resource=False),
+)
+
+READ=ToolAnnotations(readOnlyHint=True,openWorldHint=False)
+WRITE=ToolAnnotations(readOnlyHint=False,destructiveHint=False,idempotentHint=True,openWorldHint=False)
+SPEND=ToolAnnotations(readOnlyHint=False,destructiveHint=True,idempotentHint=True,openWorldHint=False)
+
+async def call(method,path,*,params=None,body=None,headers=None):
+    '''Forward to the agent API with the caller's own token. A failure becomes a tool error that
+    keeps the API's error code, message and hint so the model can act on it.'''
+    token=get_access_token()
+    if token is None:
+        raise ToolError('Not signed in. Send the delegation token as a Bearer token.')
+    send={'Authorization':f'Bearer {token.token}',**(headers or {})}
+    try:
+        response=await _http.request(method,f'/agent/v1{path}',params=params,json=body,headers=send)
+    except httpx.HTTPError as exc:
+        raise ToolError(f'The store could not be reached: {exc.__class__.__name__}. Retrying later may work.')
+    data=response.json()
+    if response.status_code>=400:
+        error=data.get('error',{})
+        raise ToolError(json.dumps({'error':error,'http_status':response.status_code}))
+    return {**data,'http_status':response.status_code} if response.status_code!=200 else data
+
+@mcp.tool(annotations=READ)
+async def get_budget():
+    '''Who you are acting for, what you may do, and how much you may still spend. Call this first.'''
+    return await call('GET','/me')
+
+@mcp.tool(annotations=READ)
+async def list_categories():
+    '''List the product categories.'''
+    return await call('GET','/categories')
+
+@mcp.tool(annotations=READ)
+async def search_products(q: str|None=None,category: str|None=None,max_price: float|None=None,
+                          vegetarian: bool|None=None,in_stock_only: bool=True,limit: int=20,cursor: str|None=None):
+    '''Search the catalog. Prices are per unit in INR with any discount already applied.
+    Returns compact items (no reviews). Pass next_cursor back as cursor for the next page.'''
+    params={'q':q,'category':category,'max_price':max_price,'in_stock_only':str(in_stock_only).lower(),
+            'limit':limit,'cursor':cursor}
+    if vegetarian is not None:
+        params['vegetarian']=str(vegetarian).lower()
+    return await call('GET','/products',params={k:v for k,v in params.items() if v is not None})
+
+@mcp.tool(annotations=READ)
+async def get_product(product_id: str):
+    '''Full details of one product, including stock and rating.'''
+    return await call('GET',f'/products/{product_id}')
+
+@mcp.tool(annotations=READ)
+async def view_cart():
+    '''The current cart with line totals and the cart total in INR.'''
+    return await call('GET','/cart')
+
+@mcp.tool(annotations=WRITE)
+async def add_to_cart(product_id: str,quantity: int):
+    '''Set the quantity of a product in the cart (adds it, or replaces the existing quantity).
+    quantity is a whole number from 1 to 100 and cannot exceed the stock.'''
+    return await call('POST','/cart/items',body={'product_id':product_id,'quantity':quantity})
+
+@mcp.tool(annotations=WRITE)
+async def remove_from_cart(product_id: str):
+    '''Remove a product from the cart.'''
+    return await call('DELETE',f'/cart/items/{product_id}')
+
+@mcp.tool(annotations=SPEND)
+async def checkout(idempotency_key: str):
+    '''Pay for the whole cart from the person's wallet.
+
+    idempotency_key: a unique string you make up once per purchase (a UUID is fine). If this call
+    times out or fails in transit, call again with the SAME key: you will get the same receipt and
+    will not be charged twice.
+
+    Returns status "completed" with a signed receipt, or status "approval_required" when the total
+    is over the per-order or total cap. In that case nothing was spent: tell the person and use
+    check_approval.'''
+    return await call('POST','/checkout',headers={'Idempotency-Key':idempotency_key})
+
+@mcp.tool(annotations=READ)
+async def check_approval(approval_id: str):
+    '''Status of a purchase waiting for the person: pending, approved (with the receipt) or rejected.'''
+    return await call('GET',f'/approvals/{approval_id}')
+
+@mcp.tool(annotations=READ)
+async def list_orders():
+    '''Past purchases as signed receipts.'''
+    return await call('GET','/orders')
+
+@mcp.tool(annotations=READ)
+async def verify_receipt(receipt_id: str):
+    '''Fetch a receipt and check its signature. signature_valid is false if it was altered.'''
+    return await call('GET',f'/receipts/{receipt_id}')
+
+def build_app():
+    '''The ASGI app. "x-api-key" is accepted as well as "Authorization: Bearer", because Claude's
+    custom connector dialog can send a fixed header with that name.'''
+    app=mcp.streamable_http_app(host=HOST,transport_security=TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,allowed_hosts=ALLOWED_HOSTS,allowed_origins=['*']))
+
+    class ApiKeyAsBearer:
+        def __init__(self,inner):
+            self.inner=inner
+        async def __call__(self,scope,receive,send):
+            if scope['type']=='http':
+                headers=[(k,v) for k,v in scope['headers']]
+                names={k.lower() for k,_ in headers}
+                if b'authorization' not in names:
+                    for k,v in headers:
+                        if k.lower()==b'x-api-key':
+                            scope=dict(scope,headers=headers+[(b'authorization',b'Bearer '+v)])
+                            break
+            await self.inner(scope,receive,send)
+    return ApiKeyAsBearer(app)
+
+if __name__=='__main__':
+    uvicorn.run(build_app(),host=HOST,port=PORT,log_level='info')
