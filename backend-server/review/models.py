@@ -4,7 +4,6 @@ from product.models import Product
 from datetime import datetime
 
 class Review(db.Model):
-    __bind_key__='product'
     user_id=db.Column("user_id",db.String,db.ForeignKey(User.id),primary_key=True)
     product_id=db.Column("product_id",db.String,db.ForeignKey(Product.id),primary_key=True)
     title=db.Column("title",db.String,nullable=False)

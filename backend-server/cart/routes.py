@@ -79,32 +79,21 @@ def add_to_cart():
 @roles_required('Customer')
 @auth_token_required
 def place_order():
-    data=[]
-    items=Cart.query.filter(Cart.user==current_user).all()
-    for item in items:
-        product=Cart.query.filter(and_(Cart.user==current_user,Cart.product==item.product)).first()
-        qty=product.quantity
-        entry={'user': current_user,
-               'order_date': datetime.date(datetime.today()),
-               'name': item.product.name,
-               'category':item.product.category.name,
-               'supplier': item.product.supplier,
-               'quantity': product.quantity,
-               'unit': item.product.unit,
-               'price': round(item.product.price*(1-round(item.product.discount/100,2))*product.quantity,2)}
-        data.append({'order_date': datetime.date(datetime.today()),
-                     'name': item.product.name,
-                     'category':item.product.category.name,
-                     'supplier': item.product.supplier,
-                     'quantity': product.quantity,
-                     'unit': item.product.unit,
-                     'price': round(item.product.price*(1-round(item.product.discount/100,2))*product.quantity,2)})
-        product.product.inventory-=qty
-        db.session.add(Order(**entry))
-        Cart.query.filter_by(user=current_user,product=item.product).delete()
-    db.session.commit()
+    # Same checkout as the agent API: stock check, wallet debit, one transaction, signed receipt.
+    from agent import services
+    status,body=services.checkout(current_user._get_current_object())
+    orders=Order.query.filter_by(receipt_id=body['receipt']['receipt_id']).all()
+    data=[{'order_date': order.order_date,
+           'name': order.name,
+           'category': order.category,
+           'supplier': order.supplier,
+           'quantity': order.quantity,
+           'unit': order.unit,
+           'price': order.price} for order in orders]
     return jsonify({'message': 'Order placed successfully',
-                    'orders': data})
+                    'orders': data,
+                    'receipt': body['receipt'],
+                    'signature': body['signature']})
 
 @cart.delete('delete/<id>')
 @roles_required('Customer')
