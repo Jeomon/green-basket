@@ -1,0 +1,208 @@
+# Green Basket for Agents: Hackathon Plan
+
+## Problem statement
+
+> **Software built for agents.** The internet was built for people: forms, buttons, logins, CAPTCHAs, checkout pages. Agents are now becoming users of software too, and almost nothing is built for them. They break on interfaces designed for eyes and hands, they cannot prove who they act for, and they have no safe way to pay, sign or remember. We want the tools that make agents first-class users: interfaces, identity, permissions, payments, memory, sandboxes and testing built for agents rather than people. The companies that build the roads for agents will matter as much as the agents themselves.
+
+## Pitch
+
+**Green Basket is a grocery store an agent can safely buy from on a person's behalf.**
+
+A person delegates a scoped, capped, revocable credential to an agent. The agent discovers the store through a clean API and a **remote MCP server** (a Claude custom connector), fills a cart, and pays within its budget. Anything over the budget needs the person's approval. Every action is logged and visible to the person. The same store also exposes **WebMCP** tools in the browser, so an agent working inside the person's signed-in page has a second, in-page way in.
+
+Demo moment: an LLM agent is told "reorder my usual groceries under ₹500". It succeeds. Then it is told to go over budget and is blocked.
+
+---
+
+## What the starting project (Paper Basket) is today
+
+Source: `Jeomon/Paper-Basket` on GitHub, copied to `~/Desktop/green-basket` with a fresh git history.
+
+- **Backend** (`backend-server/`): Flask 2.3, Flask-Security-Too (token auth), SQLAlchemy over three SQLite files (`account`, `product`, `order`), Celery + Redis for scheduled and background jobs, Flask-Mail (MailHog) for email, Flask-Caching (Redis).
+- **Frontend** (`frontend-server/`): Vue app with separate dashboards for each role.
+- **Roles**: `Admin` (one seeded account), `Manager`, `Customer`.
+  - Admin approves managers and category requests, and manages categories.
+  - Manager adds and edits products and requests category changes.
+  - Customer browses, carts, orders, reviews.
+- **Feature APIs** (blueprints): `user`, `category`, `product`, `cart`, `order`, `review`.
+- **Background jobs** (`application/tasks.py`): signup and reset emails, a daily customer reminder, a monthly PDF report, manager trend graphs and CSV.
+
+### Endpoints an agent would care about
+
+| Purpose | Endpoint | File |
+|---|---|---|
+| Sign in (returns token) | `POST /user/<role>/signin` | `user/routes.py` |
+| Sign up | `POST /user/<role>/signup` | `user/routes.py` |
+| List all products | `GET /product/all` | `product/routes.py` |
+| One product | `GET /product/<id>` | `product/routes.py` |
+| Cart contents | `GET /cart/products` | `cart/routes.py` |
+| Add to cart | `POST /cart/add` | `cart/routes.py` |
+| Remove from cart | `DELETE /cart/delete/<id>` | `cart/routes.py` |
+| Place order | `DELETE /cart/order` | `cart/routes.py` |
+| Order history | `GET /orders/all` | `order/routes.py` |
+| Reviews | `GET /review/...`, `POST /review/add` | `review/routes.py` |
+
+---
+
+## Where it fails agents (gap analysis)
+
+| Area from the problem statement | Gap in the current code |
+|---|---|
+| **Identity** | One token per human, issued at signin. The server cannot tell a person from an agent, and an agent needs the person's password to get a token. |
+| **Permissions** | Whole roles only (`@roles_required('Customer')`). A Customer token can place any order of any size. |
+| **Payments** | `place_order` writes `Order` rows and decrements inventory. There is no payment, spend limit, approval step or receipt. |
+| **Human-only steps** | Customer signup needs an emailed confirmation link. Manager signup needs admin approval in the UI. |
+| **Interface** | Errors come back as HTTP 200 with `{'message': ..., 'added': False}`. The 401/403/404 handlers in `application/__init__.py` return JSON without setting the status code. An agent cannot reliably tell success from failure. |
+| **Discovery** | No OpenAPI spec, no tool manifest, no MCP server. `GET /product/all` returns every product with all its reviews in one response, with no filtering or pagination. |
+| **Safety** | No stock check before decrementing inventory, so it can go negative. No idempotency key, so a retried order is placed twice. Cart and product live in different SQLite files, so a single commit cannot make an order atomic. `POST /review/sentiment` has no auth. |
+| **Memory** | Nothing persists an agent's knowledge of a customer: preferences, diet, usual basket. |
+| **Audit** | No record of who or what did what. |
+| **Testing** | No sandbox mode and no agent-level tests. The app needs Redis, Celery and MailHog running, which makes it fragile in a demo. |
+
+---
+
+## Proposed features
+
+Priority order. 1 to 4 plus 6 are the core for the demo. Feature 3 includes the remote MCP server, which is the main agent door. Feature 8 (WebMCP) is an optional second door.
+
+### 1. Agent identity and delegation
+- A person (Customer) creates a **delegation**: agent name, allowed scopes, spend cap, expiry.
+- The delegation yields an **agent token**, separate from the human's token. The agent never sees the password.
+- Every request made with it is tagged "agent X acting for user Y".
+- The person can list and **revoke** delegations at any time.
+- Possible approach: new `agent` blueprint plus `Delegation` and `AgentToken` models. Store only a hash of the token.
+
+### 2. Fine-grained permissions
+- Scopes such as `catalog:read`, `cart:write`, `order:place`, `memory:read`, `memory:write`.
+- A per-delegation spend cap (per order and total).
+- Above the cap, checkout does not fail silently. It returns `approval_required` and creates a pending approval the human can accept or reject.
+- Possible approach: a decorator like `@agent_scope('order:place')` alongside the existing `@auth_token_required`.
+
+### 3. Agent-native interface
+- Correct HTTP status codes and a single structured error shape (`code`, `message`, `retryable`, `hint`).
+- Filtered, paginated product search (`q`, `category`, `max_price`, `vegetarian`, `limit`, `cursor`) that returns compact items without embedded reviews.
+- An **OpenAPI** spec served at `/openapi.json`.
+- A **remote MCP server** (Streamable HTTP, OAuth 2.1 resource server) exposing tools such as `search_products`, `get_product`, `view_cart`, `add_to_cart`, `checkout`, `get_budget`, `list_orders`. It is what a Claude **custom connector** points at, so it must be served over public HTTPS on port 443 (a tunnel such as Cloudflare Tunnel or ngrok for the hackathon). Details in the research section at the end.
+- OAuth: publish Protected Resource Metadata (RFC 9728), answer 401 with `WWW-Authenticate: Bearer resource_metadata="..."`, and reject tokens whose audience is not this server. The access token is the delegation token from feature 1, and its scopes are the scopes from feature 2. A 403 `insufficient_scope` is the answer to an out-of-scope tool call.
+- Tools return structured results and structured errors (feature 3's error shape), and `checkout` returns `approval_required` instead of failing when the cap is exceeded.
+
+### 4. Safe payments
+- A mock **wallet** or payment rail with a balance per person.
+- **Idempotency keys** on checkout so retries never double-charge.
+- Checkout validates stock and budget **before** writing anything, and reserves stock so inventory cannot go negative.
+- A signed **receipt** (HMAC) returned with each order that an agent can store as proof.
+
+### 5. Memory (stretch)
+- Per-customer preferences: diet, disliked items, brands, usual basket.
+- Readable and writable by an agent only with `memory:*` scopes. The person can view and delete entries.
+
+### 6. Audit log
+- Append-only log of agent actions: time, agent, user, action, result, amount.
+- A page in the Vue app where the person sees what each agent did and can revoke it.
+
+### 7. Sandbox and testing (stretch)
+- Sandbox mode with fake money and seeded products, running without Redis, Celery or MailHog (in-process cache, console mail).
+- A small agent test harness that shops end to end and asserts the limits hold: over-cap is blocked, replayed idempotency key charges once, revoked token is rejected, out-of-scope call returns 403.
+
+### 8. WebMCP in the Vue store (optional second door)
+- Register the same shopping tools in the page with `document.modelContext.registerTool({ name, description, inputSchema, execute })` from the existing store code (`frontend-server/src/store/index.js`), so a browser agent acts inside the person's signed-in session and the cart visibly updates.
+- Guard it: feature-detect `document.modelContext` (or load `@w3c/webmcp-polyfill` for testing), and have each `execute` call the same server endpoints so the delegation, scope and spend-cap checks still run server-side. The page session must not become a way around the cap.
+- Needs Chrome 149 with the origin trial or `about:flags#enable-webmcp-testing`. Edge 150 has an origin trial. ChatGPT Desktop supports it. Firefox and Safari do not yet.
+- It is not remote MCP and not a connector: there is no server endpoint. It complements the remote MCP server and does not replace it.
+
+---
+
+## Suggested build order
+
+1. Fix the foundations: real status codes and structured errors, stock check, idempotency key on checkout, auth on `/review/sentiment`.
+2. `Delegation` and agent token models, plus issue/list/revoke endpoints.
+3. Scope and cap enforcement on cart and checkout, plus the approval flow.
+4. Wallet and receipts.
+5. Audit log, and an "Agents" page in the Vue app (delegations, approvals, activity).
+6. Search endpoint and OpenAPI spec, then the **remote MCP server** (Streamable HTTP, OAuth 2.1 resource server backed by the delegation tokens), then expose it through an HTTPS tunnel on 443.
+7. Add it as a custom connector in Claude and test the real transport and auth flow early. Then the demo agent script and the sandbox mode.
+8. Stretch: **WebMCP** tools in the Vue store, then memory, then the test harness.
+8. Stretch: memory, then the test harness.
+
+## Demo script
+
+1. Person signs in and creates a delegation for "GroceryBot": scopes `catalog:read`, `cart:write`, `order:place`, cap ₹500, expires in 24h.
+2. The agent searches, builds a cart and checks out at ₹420. This succeeds, and a receipt comes back.
+3. The agent retries the same checkout. The idempotency key returns the same receipt and does not charge twice.
+4. The agent tries a ₹900 cart. This returns `approval_required`, and the person approves or rejects it in the UI.
+5. The person revokes the delegation. The next agent call is rejected.
+6. The audit page shows the whole sequence.
+7. Second door (if feature 8 is built): in Chrome with WebMCP enabled, a browser agent on the store page lists the same tools, adds an item and the cart updates on screen. Pushing past the cap in the page is blocked by the same server check.
+
+## Risks and tradeoffs
+
+- **Scope**: the full list is too large for a hackathon. Build 1 to 4 and 6 first. Treat 5 and 7 as stretch.
+- **Fragile demo setup**: the backend currently needs Redis, Celery and MailHog. A sandbox mode that runs without them is worth doing early.
+- **Multi-database writes**: cart and orders live in one SQLite file and products in another. Stock reservation across the two is not atomic. Consider moving cart, order and stock into one database for the demo.
+- **Existing quality issues**: `SECRET_KEY` and `SECURITY_PASSWORD_SALT` are placeholders in `application/configuration.py`, and the seeded admin password is `123`. Fix before showing anything publicly.
+
+## Open decisions
+
+1. Scope: core set (1 to 4 plus audit) or the full list?
+2. Remote MCP server in Python (official MCP SDK or hand-rolled), living next to the Flask app, served through a public HTTPS tunnel? Connectors cannot reach `localhost` or non-443 ports.
+3. Real payment provider in test mode, or a mock wallet? (Mock is faster and safer for a demo.)
+4. Which agent drives the demo: Claude through a custom connector, another LLM client over MCP, or a scripted agent?
+5. Build the optional WebMCP door (feature 8)? It depends on a preview feature in Chrome and Edge only, so it should not carry the core demo.
+6. OAuth for the MCP server: hand-roll it on top of the delegation tokens, or use the SDK's auth support?
+
+---
+
+## WebMCP, remote MCP and connectors (researched)
+
+### Connectors are remote MCP
+- A Claude **custom connector** is a **remote MCP server**: a server hosted on the internet that Claude calls over HTTP (Claude support article "Get started with custom connectors using remote MCP").
+- The server must be reachable over public **HTTPS on port 443**. Other ports such as `:8443` do not work. `localhost` will not work either, because Claude connects from Anthropic's cloud, not from the user's device.
+- Auth options in the connector dialog: OAuth (Claude's published client identity, automatic registration, or your own client ID and secret) or fixed headers such as `x-api-key`.
+- Local **stdio** servers are a separate mechanism (`claude_desktop_config.json` in Claude Desktop). They are not connectors and do not work in claude.ai.
+- The support article does not state which transport a connector uses. The MCP spec (version 2026-07-28) defines two transports: **stdio** and **Streamable HTTP**. A remote server is a Streamable HTTP server.
+
+### What the MCP spec requires of a remote server (version 2026-07-28)
+- Authorization is optional, but HTTP servers should follow it. The server acts as an **OAuth 2.1 resource server**.
+- The server must publish **Protected Resource Metadata (RFC 9728)**, and a 401 carries `WWW-Authenticate: Bearer resource_metadata="..."`.
+- Clients register through Client ID Metadata Documents (preferred), pre-registration, or Dynamic Client Registration (deprecated).
+- Clients send the `resource` parameter (RFC 8707), and the server must reject tokens not issued for it as audience.
+- Status codes: 401 for missing or invalid token, 403 for insufficient scope.
+
+This lines up with feature 1 and 2 above. The delegation token and its scopes can be the OAuth access token the MCP server validates, and the `approval_required` flow can be a 403 or a tool result that tells the agent to wait for the human.
+
+### WebMCP is a different thing
+- WebMCP (`webmachinelearning/webmcp`, a W3C Web Machine Learning Community Group report) lets a **web page** register tools in the browser with `document.modelContext.registerTool({ name, description, inputSchema, execute })`. The README uses `document.modelContext`, not `navigator.modelContext`.
+- The tools run in the page's own JavaScript, in the user's logged-in session and live UI. A page is described as an "in-page MCP server". It complements MCP and does not replace it.
+- It is **not remote MCP**: there is no server endpoint and no connector. A browser-side agent discovers the tools from the page.
+- A declarative form-based API is explored but not yet specified. The README says the spec currently defines the imperative API.
+
+Status (from `implementation-status.md` in the repo, read in this session; the date of the push was 2026-12-01):
+
+| Browser or agent | Status |
+|---|---|
+| Chrome | Origin trial live in Chrome 149. For local development enable `about:flags#enable-webmcp-testing`. |
+| Edge | Origin trial live in Edge 150. |
+| Brave | Leo AI chat support expected in Brave 1.102.2 (January 5, 2027). |
+| ChatGPT Desktop | Supported. |
+| Firefox, Safari | Standards-position issues open, no implementation listed. |
+| Polyfill | `@w3c/webmcp-polyfill` provides `document.modelContext`, but connecting a browser agent still needs native support. |
+
+### How it applies to Green Basket
+| Surface | Use | Cost |
+|---|---|---|
+| **Remote MCP server** (Streamable HTTP + OAuth) | Primary. Works from Claude and other connector-capable clients, headless, no browser. Backs the demo script above. | A hosted HTTPS endpoint on 443. For the hackathon use a tunnel (for example Cloudflare Tunnel or ngrok) to the local server. |
+| **WebMCP in the Vue app** | Optional second surface. Register `search_products`, `add_to_cart`, `checkout` from the existing store so a browser agent acts inside the person's signed-in session, with the cart visibly updating. | Needs Chrome 149 with the flag or origin trial. The tools run with the person's session, so the delegation and spend cap in feature 2 must still be checked on the server. |
+
+Recommendation: build the remote MCP server first (it covers the stated "identity, permissions, payments" story). Add WebMCP only if time allows, as a short "same store, two agent doors" demo. Do not rely on WebMCP for the core demo, because it depends on a preview feature in one browser.
+
+### Open points to verify before building
+- The exact transport and auth flow Claude's connector dialog uses with a given server (the support article does not say). Test with a real connector against a tunnel early.
+- Whether to hand-roll OAuth or use the official MCP Python SDK's auth support.
+
+### Sources
+- https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp
+- https://modelcontextprotocol.io/specification/latest/basic/transports
+- https://modelcontextprotocol.io/specification/latest/basic/authorization
+- https://modelcontextprotocol.io/docs/learn/architecture
+- https://github.com/webmachinelearning/webmcp (README and `implementation-status.md`)
+- https://developer.chrome.com/blog/webmcp-epp
