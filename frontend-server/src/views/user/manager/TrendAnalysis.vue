@@ -1,8 +1,8 @@
 <template>
-    <div class="relative w-full bg-slate-200 min-h-[90vh] top-[10vh]">
-        <div class="flex flex-col mx-6">
-            <div class="w-full p-3 bg-slate-100 my-10 shadow-md">
-                <h1 class="text-center sm:text-left text-4xl text-slate-700">Trend Analysis</h1>
+    <div>
+        <div class="flex flex-col">
+            <div class="card-pad mb-6">
+                <h1 class="page-title mb-4">Trend Analysis</h1>
             </div>
         </div>
         <div class="flex flex-col mx-auto bg-white lg:w-[60vw] p-1 sm:p-2 rounded-md">
@@ -22,7 +22,7 @@
                 </div>
             </div>
             <div v-if="categories&&categories.length" class="min-h-[55vh] flex flex-col items-center mx-auto relative w-fit">
-                <img v-if="category" class="w-[70vw] sm:w-[40vw] md:w-[60vw] lg:w-[40vw] h-auto" :src="'http://127.0.0.1:5000/svg/'+category.toLowerCase()" :alt="category">
+                <img v-if="category" class="w-[70vw] sm:w-[40vw] md:w-[60vw] lg:w-[40vw] h-auto" :src="$api+'svg/'+category.toLowerCase()" :alt="category">
                 <p v-else class="mt-[20%] italic text-xl text-slate-500 font-medium border-[3.2px] border-slate-300 rounded-md p-16 border-dashed">
                     "To visualize data, start by selecting a category."
                 </p>

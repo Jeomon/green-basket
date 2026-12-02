@@ -1,38 +1,38 @@
 <template>
-    <div class="bg-slate-200 w-full min-h-[90vh] relative top-[10vh]">
-        <div class="absolute top-[10vh] left-0 right-0 mx-auto w-full max-w-4xl py-6 px-6 bg-slate-100 shadow-md rounded-md">
-            <h1 class="text-4xl mt-2 mb-4 px-3 text-slate-700">Add Category</h1>
+    <div class="px-1 py-2 sm:px-2">
+        <div class="card mx-auto w-full max-w-4xl p-6 sm:p-8">
+            <h1 class="page-title mb-4">Add Category</h1>
             <form class="w-full" @submit.prevent="submit">
                 <div class="flex flex-wrap">
                     <div class="w-full md:w-1/3 px-3 mb-6">
-                        <label for="name" class="block uppercase tracking-wide text-slate-600 text-xs font-bold mb-2">Name</label>
-                        <input v-model="form.name" type="text" class="bg-slate-200 px-2 appearance-none w-full text-slate-500 leading-tight focus:outline-none h-10" />
-                        <p v-if="v$.form.name.$error" class="text-red-500 font-medium">{{ v$.form.name.$errors[0].$message }}</p>
+                        <label for="name" class="field-label">Name</label>
+                        <input v-model="form.name" type="text" class="field" />
+                        <p v-if="v$.form.name.$error" class="field-error">{{ v$.form.name.$errors[0].$message }}</p>
                     </div>
                     <div class="w-full md:w-1/3 px-3 mb-6">
-                        <label class="block uppercase tracking-wide text-slate-600 text-xs font-bold mb-2">Consumable</label>
-                        <select v-model="form.consumable" class="cursor-pointer bg-slate-200 px-2 w-full text-slate-500 leading-tight focus:outline-none h-10">
+                        <label class="field-label">Consumable</label>
+                        <select v-model="form.consumable" class="field cursor-pointer">
                             <option value="null" selected disabled>Select an option</option>
                             <option value="yes">Yes</option>
                             <option value="no">No</option>
                             <option value="depends">Depends</option>
                             <option value="n/a">N/A</option>
                         </select>
-                        <p v-if="v$.form.consumable.$error" class="text-red-500 font-medium">{{ v$.form.consumable.$errors[0].$message }}</p>
+                        <p v-if="v$.form.consumable.$error" class="field-error">{{ v$.form.consumable.$errors[0].$message }}</p>
                     </div>
                     <div class="w-full md:w-1/3 px-3 mb-6">
-                        <label class="block uppercase tracking-wide text-slate-600 text-xs font-bold mb-2">Vegetarian</label>
-                        <select v-model="form.vegetarian" class="cursor-pointer bg-slate-200 px-2 w-full text-slate-500 leading-tight focus:outline-none h-10">
+                        <label class="field-label">Vegetarian</label>
+                        <select v-model="form.vegetarian" class="field cursor-pointer">
                             <option value="null" selected disabled>Select an option</option>
                             <option value="yes">Yes</option>
                             <option value="no">No</option>
                             <option value="depends">Depends</option>
                             <option value="n/a">N/A</option>
                         </select>
-                        <p v-if="v$.form.vegetarian.$error" class="text-red-500 font-medium">{{ v$.form.vegetarian.$errors[0].$message }}</p>
+                        <p v-if="v$.form.vegetarian.$error" class="field-error">{{ v$.form.vegetarian.$errors[0].$message }}</p>
                     </div>
                     <div class="w-full px-3">
-                        <input type="submit" class="h-fit my-auto font-medium cursor-pointer bg-slate-500 text-slate-300 text-lg p-2 rounded-md" value="Add Category">
+                        <input type="submit" class="btn-primary cursor-pointer" value="Add Category">
                     </div>
                 </div>
             </form>

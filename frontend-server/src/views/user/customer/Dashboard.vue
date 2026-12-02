@@ -1,21 +1,21 @@
 <template>
     <Dashboard>
         <template #menu>
-            <div class="font-semibold row-span-2 text-center text-slate-700 text-lg sm:text-xl bg-slate-300 w-full h-full flex flex-col justify-center">
-                <RouterLink :to="{name: 'customer_update_profile'}" class="py-4 hover:bg-slate-200 hover:ml-4px hover:border-r-4 border-green-500">
-                    <h1>Update Profile</h1>
+            <div class="contents">
+                <RouterLink :to="{name: 'customer_update_profile'}" class="whitespace-nowrap rounded-xl px-3 py-2 text-sm font-medium text-slate-600 hover:bg-green-50 hover:text-green-800" active-class="!bg-green-100 !text-green-800">
+                    <span>Update Profile</span>
                 </RouterLink>
-                <RouterLink :to="{name: 'customer_change_password'}" class="py-4 hover:bg-slate-200 hover:ml-4px hover:border-r-4 border-green-500">
-                    <h1>Change Password</h1>
+                <RouterLink :to="{name: 'customer_change_password'}" class="whitespace-nowrap rounded-xl px-3 py-2 text-sm font-medium text-slate-600 hover:bg-green-50 hover:text-green-800" active-class="!bg-green-100 !text-green-800">
+                    <span>Change Password</span>
                 </RouterLink>
-                <RouterLink :to="{name: 'customer_purchase_history'}" class="py-4 hover:bg-slate-200 hover:ml-4px hover:border-r-4 border-green-500">
-                    <h1>Purchase History</h1>
+                <RouterLink :to="{name: 'customer_purchase_history'}" class="whitespace-nowrap rounded-xl px-3 py-2 text-sm font-medium text-slate-600 hover:bg-green-50 hover:text-green-800" active-class="!bg-green-100 !text-green-800">
+                    <span>Purchase History</span>
                 </RouterLink>
-                <RouterLink :to="{}" class="py-4 hover:bg-slate-200 hover:ml-4px hover:border-r-4 border-green-500">
-                    <h1>Coupons and Deals</h1>
+                <RouterLink :to="{name: 'customer_agents'}" class="whitespace-nowrap rounded-xl px-3 py-2 text-sm font-medium text-slate-600 hover:bg-green-50 hover:text-green-800" active-class="!bg-green-100 !text-green-800">
+                    <span>AI Agents</span>
                 </RouterLink>
-                <RouterLink :to="{name: 'customer_delete_account'}" class="py-4 hover:bg-slate-200 hover:ml-4px hover:border-r-4 border-green-500">
-                    <h1>Delete Account</h1>
+                <RouterLink :to="{name: 'customer_delete_account'}" class="whitespace-nowrap rounded-xl px-3 py-2 text-sm font-medium text-slate-600 hover:bg-green-50 hover:text-green-800" active-class="!bg-green-100 !text-green-800">
+                    <span>Delete Account</span>
                 </RouterLink>
             </div>
         </template>

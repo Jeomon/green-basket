@@ -1,35 +1,35 @@
 <template>
-    <div class="bg-slate-200 relative top-[10vh] w-full min-h-[90vh]">
-        <div class="mx-auto max-w-4xl p-6 bg-slate-100 shadow-md rounded-md">
-            <h1 class="text-4xl mt-2 mb-4 px-3 text-slate-700">Add Product</h1>
+    <div class="px-1 py-2 sm:px-2">
+        <div class="card mx-auto w-full max-w-4xl p-6 sm:p-8">
+            <h1 class="page-title mb-4">Add Product</h1>
             <form @submit.prevent="submit" class="w-full">
                 <div class="flex flex-wrap">
                     <div class="w-full md:w-1/2 px-3 mb-6">
-                        <label class="block uppercase tracking-wide text-slate-600 text-xs font-bold mb-2">Product Name</label>
-                        <input type="text" v-model="form.name" class="bg-slate-200 px-2 appearance-none w-full text-slate-500 leading-tight focus:outline-none h-10">
-                        <p v-if="v$.form.name.$error" class="text-red-500 font-medium">{{ v$.form.name.$errors[0].$message }}</p>
+                        <label class="field-label">Product Name</label>
+                        <input type="text" v-model="form.name" class="field">
+                        <p v-if="v$.form.name.$error" class="field-error">{{ v$.form.name.$errors[0].$message }}</p>
                     </div>
                     <div class="w-full md:w-1/2 px-3 mb-6">
-                        <label class="block uppercase tracking-wide text-slate-600 text-xs font-bold mb-2">Product Image</label>
-                        <input type="file" @change="imageLoader($event)" class="w-full text-slate-500 leading-tight focus:outline-none h-10">
-                        <p v-if="v$.form.product_image.$error" class="text-red-500 font-medium">{{ v$.form.product_image.$errors[0].$message }}</p>
+                        <label class="field-label">Product Image</label>
+                        <input type="file" @change="imageLoader($event)" class="field">
+                        <p v-if="v$.form.product_image.$error" class="field-error">{{ v$.form.product_image.$errors[0].$message }}</p>
                     </div>
                     <div class="w-full md:w-1/3 px-3 mb-6">
-                        <label class="block uppercase tracking-wide text-slate-600 text-xs font-bold mb-2">Category</label>
-                        <select v-model="form.category" class="cursor-pointer bg-slate-200 px-2 w-full text-slate-500 leading-tight focus:outline-none h-10">
+                        <label class="field-label">Category</label>
+                        <select v-model="form.category" class="field cursor-pointer">
                             <option value="null" selected disabled>Select a category</option>
                             <option v-for="category in categories" :value="category.name">{{category.name}}</option>
                         </select>
-                        <p v-if="v$.form.category.$error" class="text-red-500 font-medium">{{ v$.form.category.$errors[0].$message }}</p>
+                        <p v-if="v$.form.category.$error" class="field-error">{{ v$.form.category.$errors[0].$message }}</p>
                     </div>
                     <div class="w-full md:w-1/3 px-3 mb-6">
-                        <label class="block uppercase tracking-wide text-slate-600 text-xs font-bold mb-2">Inventory</label>
-                        <input type="text" v-model.number="form.inventory" class="bg-slate-200 px-2 w-full text-slate-500 leading-tight focus:outline-none h-10">
-                        <p v-if="v$.form.inventory.$error" class="text-red-500 font-medium">{{ v$.form.inventory.$errors[0].$message }}</p>
+                        <label class="field-label">Inventory</label>
+                        <input type="text" v-model.number="form.inventory" class="field">
+                        <p v-if="v$.form.inventory.$error" class="field-error">{{ v$.form.inventory.$errors[0].$message }}</p>
                     </div>
                     <div class="w-full md:w-1/3 px-3 mb-6">
-                        <label class="block uppercase tracking-wide text-slate-600 text-xs font-bold mb-2">Unit</label>
-                        <select v-model="form.unit" class="cursor-pointer bg-slate-200 px-2 w-full text-slate-500 leading-tight focus:outline-none h-10">
+                        <label class="field-label">Unit</label>
+                        <select v-model="form.unit" class="field cursor-pointer">
                             <option value="null" selected disabled>Select the unit</option>
                             <option value="g">g</option>
                             <option value="Kg">Kg</option>
@@ -40,40 +40,40 @@
                             <option value="Can">Can</option>
                             <option value="Btl">Btl</option>
                         </select>
-                        <p v-if="v$.form.unit.$error" class="text-red-500 font-medium">{{ v$.form.unit.$errors[0].$message }}</p>
+                        <p v-if="v$.form.unit.$error" class="field-error">{{ v$.form.unit.$errors[0].$message }}</p>
                     </div>
                     <div class="w-full md:w-3/6 px-3 mb-6">
-                        <label class="block uppercase tracking-wide text-slate-600 text-xs font-bold mb-2">Supplier</label>
-                        <input type="text" v-model="form.supplier" class="bg-slate-200 px-2 w-full text-slate-500 leading-tight focus:outline-none h-10">
-                        <p v-if="v$.form.supplier.$error" class="text-red-500 font-medium">{{ v$.form.supplier.$errors[0].$message }}</p>
+                        <label class="field-label">Supplier</label>
+                        <input type="text" v-model="form.supplier" class="field">
+                        <p v-if="v$.form.supplier.$error" class="field-error">{{ v$.form.supplier.$errors[0].$message }}</p>
                     </div>
                     <div class="w-full md:w-3/6 px-3 mb-6">
-                        <label class="block uppercase tracking-wide text-slate-600 text-xs font-bold mb-2">Origin</label>
-                        <input type="text" v-model="form.origin" class="bg-slate-200 px-2 w-full text-slate-500 leading-tight focus:outline-none h-10">
-                        <p v-if="v$.form.origin.$error" class="text-red-500 font-medium">{{ v$.form.origin.$errors[0].$message }}</p>
+                        <label class="field-label">Origin</label>
+                        <input type="text" v-model="form.origin" class="field">
+                        <p v-if="v$.form.origin.$error" class="field-error">{{ v$.form.origin.$errors[0].$message }}</p>
                     </div>
                     <div class="w-full md:w-2/4 px-3 mb-6">
-                        <label class="block uppercase tracking-wide text-slate-600 text-xs font-bold mb-2">Expiry Date</label>
-                        <input type="date" v-model="form.expiry_date" class="cursor-pointer bg-slate-200 px-2 w-full text-slate-500 leading-tight focus:outline-none h-10">
-                        <p v-if="v$.form.expiry_date.$error" class="text-red-500 font-medium">{{ v$.form.expiry_date.$errors[0].$message }}</p>
+                        <label class="field-label">Expiry Date</label>
+                        <input type="date" v-model="form.expiry_date" class="field">
+                        <p v-if="v$.form.expiry_date.$error" class="field-error">{{ v$.form.expiry_date.$errors[0].$message }}</p>
                     </div>
                     <div class="w-full md:w-1/4 px-3 mb-6">
-                        <label class="block uppercase tracking-wide text-slate-600 text-xs font-bold mb-2">Price($)</label>
-                        <input type="text" v-model.number="form.price" class="bg-slate-200 px-2 w-full text-slate-500 leading-tight focus:outline-none h-10">
-                        <p v-if="v$.form.price.$error" class="text-red-500 font-medium">{{ v$.form.price.$errors[0].$message }}</p>
+                        <label class="field-label">Price (₹)</label>
+                        <input type="text" v-model.number="form.price" class="field">
+                        <p v-if="v$.form.price.$error" class="field-error">{{ v$.form.price.$errors[0].$message }}</p>
                     </div>
                     <div class="w-full md:w-1/4 px-3 mb-8">
-                        <label class="block uppercase tracking-wide text-slate-600 text-xs font-bold mb-2">Discount(%)</label>
-                        <input type="text" v-model.number="form.discount" class="bg-slate-200 px-2 w-full text-slate-500 leading-tight focus:outline-none h-10">
-                        <p v-if="v$.form.discount.$error" class="text-red-500 font-medium">{{ v$.form.discount.$errors[0].$message }}</p>
+                        <label class="field-label">Discount(%)</label>
+                        <input type="text" v-model.number="form.discount" class="field">
+                        <p v-if="v$.form.discount.$error" class="field-error">{{ v$.form.discount.$errors[0].$message }}</p>
                     </div>
                     <div class="w-full px-3 mb-6">
-                        <label class="block uppercase tracking-wide text-slate-600 text-xs font-bold mb-2">Description</label>
-                        <textarea v-model="form.description" placeholder="Enter product description here..." class="resize-none h-[30vh] bg-slate-200 p-2 w-full text-slate-500 leading-tight focus:outline-none"></textarea>
-                        <p v-if="v$.form.description.$error" class="text-red-500 font-medium">{{ v$.form.description.$errors[0].$message }}</p>
+                        <label class="field-label">Description</label>
+                        <textarea v-model="form.description" placeholder="Enter product description here..." class="field resize-none h-40"></textarea>
+                        <p v-if="v$.form.description.$error" class="field-error">{{ v$.form.description.$errors[0].$message }}</p>
                     </div>
                     <div class="w-full md:w-1/4 px-3">
-                        <button type="submit" class="h-fit my-auto font-medium cursor-pointer bg-slate-500 text-slate-300 text-lg p-2 rounded-md">Add Product</button>
+                        <button type="submit" class="btn-primary">Add Product</button>
                     </div>
                 </div>
             </form>
@@ -142,7 +142,7 @@
                 price: {
                     required :helpers.withMessage("This field is required",required),
                     numeric :helpers.withMessage("This field need numbers",numeric),
-                    priceLimit :helpers.withMessage('Price (Max. $1000)',value=>Number(value)<1000)
+                    priceLimit :helpers.withMessage('Price (Max. ₹1000)',value=>Number(value)<1000)
                 },
                 discount: {
                     numeric :helpers.withMessage("This field need numbers",numeric),

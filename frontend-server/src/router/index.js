@@ -164,6 +164,15 @@ const routes = [
                 }
               },
               {
+                path: 'agents',
+                name: 'customer_agents',
+                component: ()=>import('../views/user/customer/AgentAccess.vue'),
+                meta: {
+                  auth: true,
+                  role: 'customer'
+                }
+              },
+              {
                 path: 'delete_account',
                 name: 'customer_delete_account',
                 component: ()=>import('../views/user/customer/DeleteAccount.vue'),
