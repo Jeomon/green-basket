@@ -6,6 +6,7 @@
         </div>
 
         <p v-if="error" class="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700 ring-1 ring-inset ring-red-200" role="alert">{{ error }}</p>
+        <p v-if="notice" class="rounded-xl bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 ring-1 ring-inset ring-amber-200" role="alert">{{ notice }}</p>
 
         <!-- wallet -->
         <section class="card-pad flex flex-wrap items-center gap-4">
@@ -159,7 +160,18 @@
     import axios from 'axios'
     import moment from 'moment'
 
-    const MCP_URL = 'http://127.0.0.1:8811/mcp'
+    let razorpayScript = null
+    function loadRazorpay(){
+        if(window.Razorpay){ return Promise.resolve() }
+        razorpayScript = razorpayScript || new Promise((resolve, reject)=>{
+            const tag = document.createElement('script')
+            tag.src = 'https://checkout.razorpay.com/v1/checkout.js'
+            tag.onload = resolve
+            tag.onerror = ()=>{ razorpayScript = null; reject() }
+            document.head.appendChild(tag)
+        })
+        return razorpayScript
+    }
 
     export default {
         data(){
@@ -178,8 +190,9 @@
                 showForm: false,
                 created: null,
                 error: '',
+                notice: '',
                 timer: null,
-                mcpUrl: MCP_URL,
+                mcpUrl: '',
                 form: {
                     agent_name: '',
                     expires_in_hours: 24,
@@ -200,11 +213,12 @@
                 this.$nextTick(()=>{
                     const card = document.getElementById('approval-'+this.focusApproval)
                     if(card){ card.scrollIntoView({behavior:'smooth', block:'center'}) }
-                    else if(!this.error){ this.error = 'That request is no longer waiting: it was already decided, or the agent lost access.' }
+                    // Its own field: call() clears `error` on every successful request, including the 4 s refresh.
+                    else { this.notice = 'That request is no longer waiting: it was already decided, or the agent lost access.' }
                 })
             }
             const scopes = await this.call(()=>axios.get('me/scopes'))
-            if(scopes){ this.scopes = scopes.scopes }
+            if(scopes){ this.scopes = scopes.scopes; this.mcpUrl = scopes.mcp_url }
             // An agent can ask for approval at any moment, so keep the page current.
             this.timer = setInterval(()=>this.refresh(), 4000)
         },
@@ -241,7 +255,22 @@
                 if(mandates){ this.mandates = mandates.mandates.map(m=>m.mandate) }
             },
             async topUp(){
-                if(await this.call(()=>axios.post('me/wallet/topup',{amount_inr:this.topUpAmount}))){ this.refresh() }
+                const started = await this.call(()=>axios.post('me/wallet/topup',{amount_inr:this.topUpAmount}))
+                if(!started){ return }
+                if(started.provider !== 'razorpay'){ this.refresh(); return }
+                // Razorpay Checkout collects the payment; the store credits the wallet only after
+                // verifying Razorpay's signature (or its webhook), never on the page's word.
+                try { await loadRazorpay() } catch (e) { this.error = 'Could not load Razorpay Checkout.'; return }
+                const checkout = new window.Razorpay({
+                    key: started.key_id, order_id: started.order_id, amount: started.amount_paise,
+                    currency: started.currency, name: 'Green Basket', description: 'Wallet top-up',
+                    theme: { color: '#15803d' },
+                    handler: async (proof)=>{
+                        if(await this.call(()=>axios.post('me/wallet/topup/confirm', proof))){ this.refresh() }
+                    }
+                })
+                checkout.on('payment.failed', (response)=>{ this.error = 'Payment failed: ' + response.error.description })
+                checkout.open()
             },
             async createDelegation(){
                 if(!this.form.scopes.length){ this.error = 'Choose at least one thing the agent may do.'; return }
