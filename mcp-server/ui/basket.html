@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Green Basket</title>
+<style>
+  :root { color-scheme: light dark; --green: #15803d; --amber: #b45309; --red: #b91c1c;
+          --bg: var(--color-background-primary, light-dark(#ffffff, #171717));
+          --fg: var(--color-text-primary, light-dark(#1f2937, #f3f4f6));
+          --muted: light-dark(#6b7280, #9ca3af); --line: light-dark(#e5e7eb, #374151);
+          --soft: light-dark(#f3f4f6, #262626); }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif); color: var(--fg); background: var(--bg); }
+  .card { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .logo { width: 22px; height: 22px; border-radius: 6px; background: var(--green); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 12px; }
+  .title { font-weight: 700; }
+  .tag { margin-left: auto; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--soft); }
+  .tag.ok { color: var(--green); } .tag.wait { color: var(--amber); } .tag.no { color: var(--red); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  li:last-child { border-bottom: 0; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .total { display: flex; justify-content: space-between; font-weight: 700; margin-top: 8px; font-size: 15px; }
+  .note { margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: var(--soft); font-size: 13px; }
+  .buttons { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  button { font: inherit; font-weight: 600; border-radius: 10px; padding: 7px 14px; cursor: pointer; border: 1px solid var(--line); background: transparent; color: var(--fg); }
+  button.primary { background: var(--green); border-color: var(--green); color: #fff; }
+  code { font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="card" id="root"><span class="muted">Loading&hellip;</span></div>
+<script>
+/* Green Basket basket card (MCP Apps, spec 2026-01-26). It shows what a tool returned: the cart, a
+   purchase waiting for the person, or a signed receipt. Approve and Reject open Green Basket's own
+   approval page, so the decision is made under the person's login, never by the agent or this card. */
+(() => {
+  const root = document.getElementById('root');
+  const pending = new Map();
+  let nextId = 1;
+  let lastApproval = null;
+
+  function send(message) { window.parent.postMessage({ jsonrpc: '2.0', ...message }, '*'); }
+  function request(method, params) {
+    const id = nextId++;
+    send({ id, method, params });
+    return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
+  }
+  function notify(method, params) { send({ method, params }); }
+
+  const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const inr = (value) => '\u20B9' + Number(value || 0).toFixed(2);
+  const qty = (item) => `${item.quantity} ${esc(item.unit || '')}`.trim();
+
+  function payload(result) {
+    if (!result) return null;
+    if (result.structuredContent) return result.structuredContent;
+    const text = (result.content || []).find((c) => c.type === 'text');
+    if (!text) return null;
+    try { return JSON.parse(text.text); } catch { return { error: { message: text.text } }; }
+  }
+
+  function header(label, kind) {
+    return `<div class="head"><div class="logo">GB</div><div class="title">Green Basket</div>${label ? `<span class="tag ${kind}">${esc(label)}</span>` : ''}</div>`;
+  }
+  function itemList(items, priceKey) {
+    if (!items || !items.length) return '<p class="muted">The basket is empty.</p>';
+    return '<ul>' + items.map((i) => `<li><span>${esc(i.name)} <span class="muted">&times; ${qty(i)}</span></span><span>${inr(i[priceKey])}</span></li>`).join('') + '</ul>';
+  }
+
+  function render(data) {
+    if (!data) return;
+    if (data.error) {
+      const error = typeof data.error === 'string' ? { message: data.error } : (data.error.error || data.error);
+      root.innerHTML = header('Not done', 'no') + `<p>${esc(error.message || 'Something went wrong.')}</p>` +
+        (error.hint ? `<p class="muted">${esc(error.hint)}</p>` : '');
+    } else if (data.status === 'approval_required' || (data.status === 'pending' && data.id)) {
+      lastApproval = { id: data.approval_id || data.id, url: data.approval_url || lastApproval?.url };
+      root.innerHTML = header('Needs your approval', 'wait') +
+        `<p>Your agent wants to spend <b>${inr(data.amount_inr)}</b>, more than you allowed${data.reason === 'over_total_cap' ? ' in total' : ' in one order'}.</p>` +
+        itemList(data.items, 'line_total_inr') +
+        `<div class="total"><span>Total</span><span>${inr(data.amount_inr)}</span></div>` +
+        `<div class="buttons"><button class="primary" data-open>Approve in Green Basket</button><button data-open>Reject</button><button data-check>Check again</button></div>` +
+        `<p class="muted">You decide on Green Basket's own page, signed in as you. Nothing has been paid yet.</p>`;
+    } else if (data.status === 'completed' || (data.status === 'approved' && data.receipt)) {
+      const signed = data.receipt.receipt ? data.receipt : data;
+      const r = signed.receipt;
+      const by = r.authorized_by || {};
+      root.innerHTML = header(data.replayed ? 'Paid (same receipt)' : 'Paid', 'ok') +
+        itemList(r.lines.map((l) => ({ ...l, line_total_inr: l.line_total_paise / 100 })), 'line_total_inr') +
+        `<div class="total"><span>Paid from wallet</span><span>${inr(r.total_paise / 100)}</span></div>` +
+        `<div class="note">Receipt <code>${esc(r.receipt_id)}</code>, signed by Green Basket (${esc(signed.signature?.alg || '')}).` +
+        (by.mandate_id ? ` Authorised by ${by.kind === 'cart' ? 'your approval of this cart' : 'the limits you gave this agent'} (<code>${esc(by.mandate_id)}</code>).` : '') + `</div>`;
+    } else if (data.status === 'rejected' || data.status === 'failed') {
+      root.innerHTML = header(data.status === 'rejected' ? 'Rejected' : 'Not paid', 'no') +
+        `<p>${data.status === 'rejected' ? 'You rejected this purchase. Nothing was paid.' : 'The approval could not be used (the basket changed). Nothing was paid.'}</p>`;
+    } else if (Array.isArray(data.items)) {
+      root.innerHTML = header('Basket') + itemList(data.items, 'line_total_inr') +
+        `<div class="total"><span>Total</span><span>${inr(data.total_inr)}</span></div>`;
+    } else {
+      return;
+    }
+    root.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', openApproval));
+    root.querySelectorAll('[data-check]').forEach((b) => b.addEventListener('click', checkAgain));
+    reportSize();
+  }
+
+  async function openApproval() {
+    if (!lastApproval?.url) return;
+    try { await request('ui/open-link', { url: lastApproval.url }); }
+    catch { window.open(lastApproval.url, '_blank', 'noopener'); }
+  }
+  async function checkAgain() {
+    if (!lastApproval?.id) return;
+    try { render(payload(await request('tools/call', { name: 'check_approval', arguments: { approval_id: lastApproval.id } }))); }
+    catch (e) { render({ error: { message: 'Could not check the status: ' + (e.message || e) } }); }
+  }
+
+  function reportSize() {
+    const rect = document.documentElement.getBoundingClientRect();
+    notify('ui/notifications/size-changed', { width: Math.ceil(rect.width), height: Math.ceil(rect.height) });
+  }
+
+  window.addEventListener('message', (event) => {
+    const msg = event.data;
+    if (!msg || msg.jsonrpc !== '2.0') return;
+    if (msg.id !== undefined && pending.has(msg.id) && !msg.method) {
+      const { resolve, reject } = pending.get(msg.id);
+      pending.delete(msg.id);
+      msg.error ? reject(new Error(msg.error.message)) : resolve(msg.result);
+    } else if (msg.method === 'ui/notifications/tool-result') {
+      render(payload(msg.params));
+    } else if (msg.method === 'ui/notifications/host-context-changed' && msg.params?.theme) {
+      document.documentElement.style.colorScheme = msg.params.theme;
+    }
+  });
+
+  request('ui/initialize', {
+    protocolVersion: '2026-01-26',
+    appInfo: { name: 'Green Basket basket', version: '1.0.0' },
+    appCapabilities: { availableDisplayModes: ['inline'] }
+  }).then((result) => {
+    if (result?.hostContext?.theme) document.documentElement.style.colorScheme = result.hostContext.theme;
+    notify('ui/notifications/initialized', {});
+    reportSize();
+  }).catch(() => {});
+  new ResizeObserver(reportSize).observe(document.body);
+})();
+</script>
+</body>
+</html>
