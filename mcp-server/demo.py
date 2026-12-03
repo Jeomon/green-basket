@@ -10,7 +10,10 @@ import json
 import os
 import uuid
 
+import base64
+
 import httpx2
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 
@@ -31,6 +34,27 @@ def payload(result):
         return json.loads(text[start:]) if start!=-1 else {'error':{'code':'tool_error','message':text}}
     return json.loads(text)
 
+def b64(text):
+    return base64.urlsafe_b64decode(text+'='*(-len(text)%4))
+
+def verify_offline(payload,signature,jwks):
+    '''What a bank or auditor does: check the signature with the published key only.'''
+    key=next(k for k in jwks['keys'] if k['kid']==signature['kid'])
+    canonical=json.dumps(payload,sort_keys=True,separators=(',',':'),ensure_ascii=True).encode()
+    try:
+        Ed25519PublicKey.from_public_bytes(b64(key['x'])).verify(b64(signature['value']),canonical)
+        return True
+    except Exception:
+        return False
+
+shown_links=[]
+
+async def on_elicit(context,params):
+    '''A client that supports URL elicitation shows the person the link; here it is recorded and accepted.'''
+    from mcp import types
+    shown_links.append(params.url)
+    return types.ElicitResult(action='accept')
+
 async def agent_call(client,name,**arguments):
     result=await client.call_tool(name,arguments)
     return result.is_error,payload(result)
@@ -44,19 +68,28 @@ async def main():
     if balance<2000:
         person.post('/me/wallet/topup',headers=human,json={'amount_inr':2000-balance})
 
-    say('person','creates a delegation for GroceryBot: cap 500 per order, 600 in total, no order history access')
+    say('person','creates a delegation for GroceryBot: cap 500 per order, 600 in total, memory, no order history access')
     delegation=person.post('/me/delegations',headers=human,json={
-        'agent_name':'GroceryBot','scopes':['catalog:read','cart:read','cart:write','order:place'],
+        'agent_name':'GroceryBot','scopes':['catalog:read','cart:read','cart:write','order:place','memory:read','memory:write'],
         'per_order_cap_inr':500,'total_cap_inr':600,'expires_in_hours':2}).json()
     token=delegation['token']
+    jwks=httpx2.get(f'{API}/.well-known/jwks.json').json()
+    intent=delegation['intent_mandate']
+    assert verify_offline(intent['mandate'],intent['signature'],jwks)
+    say('person',f'got a signed intent mandate {intent["mandate"]["mandate_id"]}, verified with the public key alone')
 
     http=httpx2.AsyncClient(headers={'x-api-key':token},timeout=30)   # the header Claude's connector can send
-    async with Client(streamable_http_client(MCP_URL,http_client=http)) as agent:
+    async with Client(streamable_http_client(MCP_URL,http_client=http),elicitation_callback=on_elicit) as agent:
         tools=[t.name for t in (await agent.list_tools()).tools]
         say('agent',f'connected, {len(tools)} tools: {", ".join(tools)}')
 
         _,me=await agent_call(agent,'get_budget')
         say('agent',f'acting for {me["acting_for"]}, may still spend {me["remaining_inr"]} INR (cap {me["per_order_cap_inr"]} per order)')
+
+        _,saved=await agent_call(agent,'save_preference',key='diet',value='vegetarian')
+        _,prefs=await agent_call(agent,'get_preferences')
+        assert prefs['entries'][0]['written_by']=='GroceryBot'
+        say('agent',f'remembered diet={saved["value"]}; the person can see and delete it')
 
         _,found=await agent_call(agent,'search_products',q='tomato')
         tomato=found['products'][0]
@@ -77,6 +110,13 @@ async def main():
         assert again['replayed'] is True and again['receipt']['receipt_id']==done['receipt']['receipt_id']
         say('agent','retried the same checkout: same receipt, replayed=true, not charged twice')
 
+        assert verify_offline(done['receipt'],done['signature'],jwks)
+        assert not verify_offline(dict(done['receipt'],total_paise=1),done['signature'],jwks)
+        cited=done['receipt']['authorized_by']['mandate_id']
+        _,mandate=await agent_call(agent,'get_mandate',mandate_id=cited)
+        assert cited==intent['mandate']['mandate_id'] and verify_offline(mandate['mandate'],mandate['signature'],jwks)
+        say('guard',f'receipt verified offline (Ed25519); it cites mandate {cited}; a tampered copy fails')
+
         _,receipt=await agent_call(agent,'verify_receipt',receipt_id=done['receipt']['receipt_id'])
         say('agent','verify_receipt needs order:read, which was not granted' if 'error' in receipt else 'receipt verified')
         assert 'error' in receipt and receipt['error']['code']=='insufficient_scope'
@@ -85,7 +125,10 @@ async def main():
         await agent_call(agent,'add_to_cart',product_id=tomato['id'],quantity=10)   # 400 INR, only ~ 0 left of the total cap
         _,asked=await agent_call(agent,'checkout',idempotency_key=str(uuid.uuid4()))
         assert asked['status']=='approval_required',asked
-        say('guard',f'{asked["amount_inr"]} INR is over the limit ({asked["reason"]}): nothing spent, the person was asked')
+        assert asked['approval_url'].endswith(asked['approval_id'])
+        say('guard',f'{asked["amount_inr"]} INR is over the limit ({asked["reason"]}): nothing spent')
+        assert asked['person_was_shown_link'] is True and shown_links==[asked['approval_url']]
+        say('client',f'showed the person the approval page directly (URL elicitation): {asked["approval_url"]}')
 
     approval_id=asked['approval_id']
     pending=person.get('/me/approvals',headers=human).json()['approvals'][0]
@@ -98,7 +141,11 @@ async def main():
     async with Client(streamable_http_client(MCP_URL,http_client=http)) as agent:
         _,status=await agent_call(agent,'check_approval',approval_id=approval_id)
         assert status['status']=='approved'
-        say('agent',f'check_approval: approved, receipt {status["receipt"]["receipt"]["receipt_id"]}')
+        approved_receipt=status['receipt']['receipt']
+        assert approved_receipt['authorized_by']['kind']=='cart'
+        _,cart_mandate=await agent_call(agent,'get_mandate',mandate_id=approved_receipt['authorized_by']['mandate_id'])
+        assert cart_mandate['mandate']['amount_paise']==approved_receipt['total_paise']
+        say('agent',f'check_approval: approved, receipt {approved_receipt["receipt_id"]} cites the signed cart mandate the person gave')
 
     revoked=person.post(f'/me/delegations/{delegation["id"]}/revoke',headers=human).json()
     say('person',f'revokes GroceryBot ({revoked["status"]})')
