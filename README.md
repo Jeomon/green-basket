@@ -28,32 +28,49 @@ npm install && VUE_APP_API_URL=http://127.0.0.1:5000/ npm run serve
 
 `GB_SANDBOX=0` switches to the full stack (Redis, Celery, MailHog) and then requires `GB_SECRET_KEY`,
 `GB_PASSWORD_SALT`, `GB_ADMIN_PASSWORD` and `GB_SIGNING_KEY` (base64url Ed25519 seed, 32 bytes) to be set.
-In sandbox mode a signing key is generated once into `backend-server/temp/`. `GB_WEB_URL` (default
-`http://127.0.0.1:8080`) is where approval links point.
+In sandbox mode a signing key is generated once into `backend-server/temp/`.
 If `npm install` fails with a `--cwd` error, a different `sh` is first on your PATH: use `npm install --script-shell=/bin/sh`.
+
+| Setting | Default | What it is |
+|---|---|---|
+| `GB_PUBLIC_URL` | `http://127.0.0.1:<GB_PORT>` | The API's public address; the OAuth issuer |
+| `GB_WEB_URL` | `http://127.0.0.1:8080` | The web app; approval links and the OAuth consent page |
+| `GB_MCP_PUBLIC_URL` | `http://127.0.0.1:8811` | The MCP server (set the same value for the backend and the MCP server) |
+| `GB_ISSUER_URL` (MCP server) | `GB_API_URL` | Must equal the backend's `GB_PUBLIC_URL` |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | unset | Razorpay keys (`rzp_test_…` for test mode). Unset in sandbox: top-ups credit directly |
+| `RAZORPAY_WEBHOOK_SECRET` | unset | Webhook secret; point a Razorpay webhook (`payment.captured`) at `/payments/razorpay/webhook` |
 
 ## Try it
 ```shell
 cd mcp-server && .venv/bin/python demo.py          # a scripted agent plays the whole demo through MCP and asserts each guard
-cd backend-server && .venv/bin/python -m pytest tests  # 61 tests: agent API, proofs and memory, red team
+cd backend-server && .venv/bin/python -m pytest tests  # 88 tests: agent API, proofs, memory, payments, OAuth, red team
 cd backend-server && .venv/bin/python -m tests.red_team  # scoreboard of 11 attacks (injection, cap splitting, replay, races)
 ```
 
 ## How an agent connects
-1. The person opens **Dashboard > AI Agents**, picks what the agent may do and its caps, and gets a token once.
-   They also get a signed **intent mandate** recording exactly what they allowed.
-2. The agent calls the MCP server with `Authorization: Bearer <token>` or `x-api-key: <token>`.
-   A Claude custom connector needs a public HTTPS address on port 443, so put a tunnel in front of port 8811
-   and start the server with `GB_MCP_PUBLIC_URL` and `GB_MCP_ALLOWED_HOSTS` set to the tunnel's address.
-3. The same rules apply on the plain HTTP API at `/agent/v1/*`, described at `/openapi.json` (and in short at `/llms.txt`).
+- **Sign in (OAuth):** add the MCP address as a custom connector and click "Sign in". Green Basket shows its consent page:
+  the person picks what the agent may do, its spend caps and how long access lasts. The connector gets an access token
+  (1 hour, bound to this MCP server) and a refresh token (rotated on use). It is an ordinary delegation: same caps,
+  audit log and "Revoke access".
+- **Token:** the person opens **Dashboard > AI Agents**, creates access and gives the agent the token
+  (`Authorization: Bearer <token>` or `x-api-key: <token>`, for connectors with a fixed header).
+- Either way the person gets a signed **intent mandate** recording exactly what they allowed.
+- A Claude custom connector needs public HTTPS on port 443: put a tunnel in front of port 8811 (MCP) and of the API, and
+  set `GB_MCP_PUBLIC_URL`, `GB_MCP_ALLOWED_HOSTS`, `GB_PUBLIC_URL` and `GB_WEB_URL` to the public addresses.
+- The same rules apply on the plain HTTP API at `/agent/v1/*`, described at `/openapi.json` (and in short at `/llms.txt`).
 
 ## What makes it safe for agents
 - **Proof:** receipts and mandates are Ed25519-signed; anyone can verify them with `/.well-known/jwks.json`.
   Each receipt names the mandate that authorised it (the delegation's intent mandate, or the cart mandate the person approved).
 - **Approval links:** a purchase over the caps returns `approval_url`. Clients that support MCP URL elicitation open it
   for the person directly; the decision happens under the person's own login, never through the model.
+- **Basket card (MCP Apps):** chat apps that support MCP Apps show cart, approval and receipt results as a card. Its
+  Approve and Reject buttons open the store's approval page; the card itself can only display and re-check.
+- **Payments:** the wallet is funded through Razorpay Checkout. The wallet is credited only after Razorpay's signature
+  (checkout callback or webhook) is verified, once, for the amount the store recorded. Agents only spend the wallet.
 - **Memory:** `memory:read` / `memory:write` scopes for preferences. The person sees every entry and which agent wrote it,
   and can edit or delete it. Agents are told memory and product text are data, not instructions.
+- **Quantities:** products sold per Kg or Litre take quarter steps (0.25); everything else whole units.
 
 The rest of this file is the original Paper Basket documentation, parts of which are out of date.
 
