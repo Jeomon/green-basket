@@ -499,7 +499,7 @@ export default createStore({
           commit('flash', { 'show': true, 'color': 'green', 'message': message })
           if(next){
             let route=decodeURIComponent(next)
-            router.push({path: route})
+            router.push(route)   // a string, so a query such as ?approval=<id> survives
           }
           else{
             router.push({name: 'home'})

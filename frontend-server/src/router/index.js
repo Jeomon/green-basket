@@ -496,7 +496,7 @@ router.beforeEach(async(to,from,next)=>{
   if(to.matched.some(record=>record.meta.auth)&&!auth.isAuthenticated()){
     let role=to.path.split('/')[2]
     let message="Sign in required"
-    let path=encodeURIComponent(window.location.pathname)
+    let path=encodeURIComponent(to.fullPath)   // keeps ?approval=<id> from an agent's approval link
     store.commit('flash',{'show': true,color:'red','message':message})
     next({name: `${role}_signin`,query:{next:path}})
   }
