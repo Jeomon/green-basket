@@ -4,6 +4,7 @@ import router from './router'
 import store from './store'
 import axios from 'axios'
 import auth from './auth'
+import { registerTools } from './webmcp'
 import './registerServiceWorker'
 import '../src/assets/style.css'
 
@@ -18,3 +19,5 @@ axios.interceptors.request.use(config => {
 const app=createApp(App)
 app.config.globalProperties.$api=API_URL   // where the backend serves images and graphs from
 app.use(store).use(router).mount('#app')
+// WebMCP: offer the shopping tools to a browser agent if this tab has one switched on.
+registerTools()

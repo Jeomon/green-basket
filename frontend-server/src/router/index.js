@@ -1,3 +1,4 @@
+import { disable as disableBrowserAgent } from '../webmcp'
 import { createRouter, createWebHistory } from 'vue-router'
 import auth from '../auth'
 import axios from 'axios'
@@ -122,7 +123,8 @@ const routes = [
           {
             path: "signout",
             name: "customer_signout",
-            beforeEnter(to,from,next){
+            async beforeEnter(to,from,next){
+              await disableBrowserAgent()   // revoke the in-page agent while the person's login still works
               auth.removeToken()
               store.dispatch('signout_user')
               next({name: 'home'})
