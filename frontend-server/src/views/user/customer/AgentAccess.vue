@@ -27,7 +27,7 @@
         <section>
             <h2 class="mb-3 text-lg font-bold text-slate-800">Waiting for your approval <span v-if="pending.length" class="badge-amber ml-1 align-middle">{{ pending.length }}</span></h2>
             <div v-if="!pending.length" class="card-pad text-slate-500">Nothing is waiting. An agent that tries to spend past its limits will show up here.</div>
-            <div v-for="approval in pending" :key="approval.id" class="card-pad mb-3 border-l-4 border-amber-500">
+            <div v-for="approval in pending" :key="approval.id" :id="'approval-'+approval.id" :class="['card-pad mb-3 border-l-4 border-amber-500', approval.id===focusApproval ? 'ring-2 ring-amber-400' : '']">
                 <p class="font-semibold text-slate-800">{{ approval.agent }} wants to spend <span class="text-green-700">{{ money(approval.amount_inr) }}</span></p>
                 <p class="mt-0.5 text-sm text-slate-500">{{ reasonText(approval.reason) }}</p>
                 <ul class="mt-3 divide-y divide-slate-200 rounded-xl bg-slate-50 px-4 text-sm text-slate-700">
@@ -98,6 +98,39 @@
                     <div :class="['h-2 rounded-full', d.spent_inr>d.total_cap_inr ? 'bg-amber-500' : 'bg-green-600']" :style="{width: spentPercent(d)+'%'}"></div>
                 </div>
                 <p class="mt-3 flex flex-wrap gap-1.5"><code v-for="scope in d.scopes" :key="scope" class="rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">{{ scope }}</code></p>
+                <p v-if="mandateFor(d)" class="mt-2 text-xs text-slate-500">Signed consent <code>{{ mandateFor(d).mandate_id }}</code> &middot; receipts this agent gets cite it</p>
+            </div>
+        </section>
+
+        <!-- memory -->
+        <section>
+            <h2 class="mb-1 text-lg font-bold text-slate-800">What agents remember about you</h2>
+            <p class="mb-3 text-sm text-slate-500">Agents with the memory scopes read and write these to shop the way you like. Every entry shows who wrote it.</p>
+            <form @submit.prevent="saveMemory" class="card-pad mb-3 grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
+                <div>
+                    <label class="field-label" for="mem-key">Name</label>
+                    <input id="mem-key" v-model.trim="memoryForm.key" required maxlength="40" pattern="[a-z0-9][a-z0-9_.\-]*" class="field" placeholder="diet">
+                </div>
+                <div>
+                    <label class="field-label" for="mem-value">Value</label>
+                    <input id="mem-value" v-model.trim="memoryForm.value" required maxlength="500" class="field" placeholder="vegetarian, no mushrooms">
+                </div>
+                <button class="btn-primary">Save</button>
+            </form>
+            <div v-if="!memory.length" class="card-pad text-slate-500">Nothing saved yet.</div>
+            <div v-else class="card overflow-x-auto">
+                <table class="table-clean">
+                    <thead><tr><th>Name</th><th>Value</th><th>Written by</th><th>Updated</th><th></th></tr></thead>
+                    <tbody>
+                        <tr v-for="entry in memory" :key="entry.key">
+                            <td><code class="text-xs">{{ entry.key }}</code></td>
+                            <td>{{ entry.value }}</td>
+                            <td>{{ entry.written_by==='user' ? 'You' : entry.written_by }}</td>
+                            <td class="whitespace-nowrap text-slate-500">{{ when(entry.updated_at) }}</td>
+                            <td><button @click="forget(entry)" class="btn-secondary btn-sm">Delete</button></td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </section>
 
@@ -136,6 +169,11 @@
                 delegations: [],
                 approvals: [],
                 events: [],
+                memory: [],
+                mandates: [],
+                memoryForm: { key: '', value: '' },
+                // Set when the person arrives from an agent's approval link (?approval=<id>).
+                focusApproval: this.$route.query.approval || null,
                 topUpAmount: 500,
                 showForm: false,
                 created: null,
@@ -158,6 +196,13 @@
         },
         async created(){
             await this.refresh()
+            if(this.focusApproval){
+                this.$nextTick(()=>{
+                    const card = document.getElementById('approval-'+this.focusApproval)
+                    if(card){ card.scrollIntoView({behavior:'smooth', block:'center'}) }
+                    else if(!this.error){ this.error = 'That request is no longer waiting: it was already decided, or the agent lost access.' }
+                })
+            }
             const scopes = await this.call(()=>axios.get('me/scopes'))
             if(scopes){ this.scopes = scopes.scopes }
             // An agent can ask for approval at any moment, so keep the page current.
@@ -180,16 +225,20 @@
                 }
             },
             async refresh(){
-                const [wallet, delegations, approvals, audit] = await Promise.all([
+                const [wallet, delegations, approvals, audit, memory, mandates] = await Promise.all([
                     this.call(()=>axios.get('me/wallet')),
                     this.call(()=>axios.get('me/delegations')),
                     this.call(()=>axios.get('me/approvals')),
-                    this.call(()=>axios.get('me/audit',{params:{limit:40}}))
+                    this.call(()=>axios.get('me/audit',{params:{limit:40}})),
+                    this.call(()=>axios.get('me/memory')),
+                    this.call(()=>axios.get('me/mandates'))
                 ])
                 if(wallet){ this.wallet = wallet }
                 if(delegations){ this.delegations = delegations.delegations }
                 if(approvals){ this.approvals = approvals.approvals }
                 if(audit){ this.events = audit.events }
+                if(memory){ this.memory = memory.entries }
+                if(mandates){ this.mandates = mandates.mandates.map(m=>m.mandate) }
             },
             async topUp(){
                 if(await this.call(()=>axios.post('me/wallet/topup',{amount_inr:this.topUpAmount}))){ this.refresh() }
@@ -212,6 +261,19 @@
             async decide(approval, action){
                 if(await this.call(()=>axios.post(`me/approvals/${approval.id}/${action}`))){ this.refresh() }
                 else { this.refresh() }
+            },
+            async saveMemory(){
+                const { key, value } = this.memoryForm
+                if(await this.call(()=>axios.put(`me/memory/${encodeURIComponent(key)}`,{value}))){
+                    this.memoryForm = { key: '', value: '' }
+                    this.refresh()
+                }
+            },
+            async forget(entry){
+                if(await this.call(()=>axios.delete(`me/memory/${encodeURIComponent(entry.key)}`))){ this.refresh() }
+            },
+            mandateFor(d){
+                return this.mandates.find(m=>m.type==='intent_mandate' && m.delegation_id===d.id)
             },
             money(value){
                 return '\u20B9' + Number(value || 0).toFixed(2)
