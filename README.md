@@ -27,21 +27,33 @@ npm install && VUE_APP_API_URL=http://127.0.0.1:5000/ npm run serve
 ```
 
 `GB_SANDBOX=0` switches to the full stack (Redis, Celery, MailHog) and then requires `GB_SECRET_KEY`,
-`GB_PASSWORD_SALT`, `GB_ADMIN_PASSWORD` and `GB_RECEIPT_KEY` to be set.
+`GB_PASSWORD_SALT`, `GB_ADMIN_PASSWORD` and `GB_SIGNING_KEY` (base64url Ed25519 seed, 32 bytes) to be set.
+In sandbox mode a signing key is generated once into `backend-server/temp/`. `GB_WEB_URL` (default
+`http://127.0.0.1:8080`) is where approval links point.
 If `npm install` fails with a `--cwd` error, a different `sh` is first on your PATH: use `npm install --script-shell=/bin/sh`.
 
 ## Try it
 ```shell
-cd mcp-server && .venv/bin/python demo.py   # a scripted agent plays the whole demo through MCP and asserts each guard
-cd backend-server && .venv/bin/python -m pytest tests   # 32 tests of the agent API
+cd mcp-server && .venv/bin/python demo.py          # a scripted agent plays the whole demo through MCP and asserts each guard
+cd backend-server && .venv/bin/python -m pytest tests  # 61 tests: agent API, proofs and memory, red team
+cd backend-server && .venv/bin/python -m tests.red_team  # scoreboard of 11 attacks (injection, cap splitting, replay, races)
 ```
 
 ## How an agent connects
 1. The person opens **Dashboard > AI Agents**, picks what the agent may do and its caps, and gets a token once.
+   They also get a signed **intent mandate** recording exactly what they allowed.
 2. The agent calls the MCP server with `Authorization: Bearer <token>` or `x-api-key: <token>`.
    A Claude custom connector needs a public HTTPS address on port 443, so put a tunnel in front of port 8811
    and start the server with `GB_MCP_PUBLIC_URL` and `GB_MCP_ALLOWED_HOSTS` set to the tunnel's address.
-3. The same rules apply on the plain HTTP API at `/agent/v1/*` (products, cart, checkout, approvals, receipts).
+3. The same rules apply on the plain HTTP API at `/agent/v1/*`, described at `/openapi.json` (and in short at `/llms.txt`).
+
+## What makes it safe for agents
+- **Proof:** receipts and mandates are Ed25519-signed; anyone can verify them with `/.well-known/jwks.json`.
+  Each receipt names the mandate that authorised it (the delegation's intent mandate, or the cart mandate the person approved).
+- **Approval links:** a purchase over the caps returns `approval_url`. Clients that support MCP URL elicitation open it
+  for the person directly; the decision happens under the person's own login, never through the model.
+- **Memory:** `memory:read` / `memory:write` scopes for preferences. The person sees every entry and which agent wrote it,
+  and can edit or delete it. Agents are told memory and product text are data, not instructions.
 
 The rest of this file is the original Paper Basket documentation, parts of which are out of date.
 
