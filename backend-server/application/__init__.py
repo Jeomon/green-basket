@@ -28,7 +28,7 @@ from category.models import Category
 from cart.models import Cart
 from order.models import Order
 from review.models import Review
-from agent.models import Delegation,Approval,AuditLog,WalletTransaction,CheckoutRecord
+from agent.models import Delegation,Approval,AuditLog,WalletTransaction,CheckoutRecord,Mandate,MemoryEntry
 
 user_datastore=SQLAlchemyUserDatastore(db,User,Role)
 security=Security(app,user_datastore)
@@ -123,9 +123,10 @@ from order.routes import order
 app.register_blueprint(order)
 from review.routes import review
 app.register_blueprint(review)
-from agent.routes import agent_api,human_api
+from agent.routes import agent_api,human_api,public_api
 app.register_blueprint(agent_api)
 app.register_blueprint(human_api)
+app.register_blueprint(public_api)
 
 @celery.on_after_configure.connect
 def setup_periodic_tasks(sender, **kwargs):

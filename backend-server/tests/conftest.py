@@ -11,7 +11,7 @@ sys.path.insert(0,os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pytest
 from application import app,db
 import seed as seed_module
-from agent.models import Wallet,Delegation,Approval,AuditLog,WalletTransaction,CheckoutRecord
+from agent.models import Wallet,Delegation,Approval,AuditLog,WalletTransaction,CheckoutRecord,Mandate,MemoryEntry
 from cart.models import Cart
 from order.models import Order
 from product.models import Product
@@ -55,7 +55,7 @@ def shop():
     '''A clean customer each test: wallet 2000 INR, empty cart, no delegations, stock restored.'''
     client=app.test_client()
     with app.app_context():
-        for model in (CheckoutRecord,Approval,AuditLog,WalletTransaction,Order,Cart,Delegation):
+        for model in (CheckoutRecord,Mandate,MemoryEntry,Approval,AuditLog,WalletTransaction,Order,Cart,Delegation):
             model.query.delete()
         for product in Product.query.all():
             product.inventory=50
