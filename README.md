@@ -70,6 +70,9 @@ cd backend-server && .venv/bin/python -m tests.red_team  # scoreboard of 11 atta
   (checkout callback or webhook) is verified, once, for the amount the store recorded. Agents only spend the wallet.
 - **Memory:** `memory:read` / `memory:write` scopes for preferences. The person sees every entry and which agent wrote it,
   and can edit or delete it. Agents are told memory and product text are data, not instructions.
+- **Agent in the browser (WebMCP):** on the AI Agents page the person can let the browser's built-in agent shop in that
+  tab. The page registers the shopping tools with `document.modelContext`; they run under the tab agent's own capped
+  delegation, never the person's login. Needs Chrome 149 (origin trial or `chrome://flags/#enable-webmcp-testing`) or Edge 150.
 - **Quantities:** products sold per Kg or Litre take quarter steps (0.25); everything else whole units.
 
 The rest of this file is the original Paper Basket documentation, parts of which are out of date.
