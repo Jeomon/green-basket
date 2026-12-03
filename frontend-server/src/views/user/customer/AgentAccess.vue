@@ -103,6 +103,34 @@
             </div>
         </section>
 
+        <!-- browser agent (WebMCP) -->
+        <section id="browser-agent">
+            <h2 class="mb-1 text-lg font-bold text-slate-800">Agent in this browser <span class="badge-slate ml-1 align-middle">WebMCP</span></h2>
+            <p class="mb-3 text-sm text-slate-500">Lets the AI assistant built into your browser shop on this page, with its own limits. The basket on screen updates as it works.</p>
+            <div class="card-pad">
+                <template v-if="!browserAgent.supported">
+                    <p class="text-sm text-slate-600">This browser does not offer WebMCP yet. It is in Chrome 149 (origin trial, or <code>chrome://flags/#enable-webmcp-testing</code>) and Edge 150.</p>
+                </template>
+                <template v-else-if="browserAgent.on">
+                    <p class="font-semibold text-slate-800"><span class="badge-green mr-1">on</span> {{ browserAgent.tools.length }} tools offered to your browser's agent</p>
+                    <p class="mt-1 flex flex-wrap gap-1.5"><code v-for="tool in browserAgent.tools" :key="tool" class="rounded-md bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">{{ tool }}</code></p>
+                    <p class="mt-2 text-sm text-slate-500">It spends only within its limits, shown above in "Agent access" (look for "{{ browserAgentName }}"); more than that waits for your approval here.</p>
+                    <button @click="browserAgentOff" class="btn-secondary mt-3">Turn off</button>
+                </template>
+                <form v-else @submit.prevent="browserAgentOn" class="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                    <div>
+                        <label class="field-label" for="ba-order">Most it may spend in one order (&#8377;)</label>
+                        <input id="ba-order" v-model.number="browserAgentForm.per_order_cap_inr" type="number" min="1" required class="field">
+                    </div>
+                    <div>
+                        <label class="field-label" for="ba-total">Most it may spend in total (&#8377;)</label>
+                        <input id="ba-total" v-model.number="browserAgentForm.total_cap_inr" type="number" min="1" required class="field">
+                    </div>
+                    <button class="btn-primary">Turn on</button>
+                </form>
+            </div>
+        </section>
+
         <!-- memory -->
         <section>
             <h2 class="mb-1 text-lg font-bold text-slate-800">What agents remember about you</h2>
@@ -159,6 +187,7 @@
 <script>
     import axios from 'axios'
     import moment from 'moment'
+    import * as webmcp from '../../../webmcp'
 
     let razorpayScript = null
     function loadRazorpay(){
@@ -191,6 +220,9 @@
                 created: null,
                 error: '',
                 notice: '',
+                browserAgentName: 'Browser agent (this tab)',
+                browserAgent: { supported: webmcp.supported(), on: !!webmcp.session(), tools: webmcp.TOOL_NAMES },
+                browserAgentForm: { per_order_cap_inr: 300, total_cap_inr: 1000 },
                 timer: null,
                 mcpUrl: '',
                 form: {
@@ -249,6 +281,11 @@
                 ])
                 if(wallet){ this.wallet = wallet }
                 if(delegations){ this.delegations = delegations.delegations }
+                const tabAgent = webmcp.session()
+                if(delegations && tabAgent && !this.delegations.some(d => d.id === tabAgent.delegation_id && d.status === 'active')){
+                    await webmcp.disable()
+                }
+                this.browserAgent.on = !!webmcp.session()
                 if(approvals){ this.approvals = approvals.approvals }
                 if(audit){ this.events = audit.events }
                 if(memory){ this.memory = memory.entries }
@@ -290,6 +327,23 @@
             async decide(approval, action){
                 if(await this.call(()=>axios.post(`me/approvals/${approval.id}/${action}`))){ this.refresh() }
                 else { this.refresh() }
+            },
+            async browserAgentOn(){
+                if(this.browserAgentForm.per_order_cap_inr > this.browserAgentForm.total_cap_inr){ this.error = 'The per-order limit cannot be more than the total limit.'; return }
+                try {
+                    await webmcp.enable(this.browserAgentForm)
+                    this.error = ''
+                } catch (e) {
+                    const api = e.response && e.response.data && e.response.data.error
+                    this.error = api ? api.message : 'Could not turn on the browser agent.'
+                }
+                this.browserAgent.on = !!webmcp.session()
+                this.refresh()
+            },
+            async browserAgentOff(){
+                await webmcp.disable()
+                this.browserAgent.on = false
+                this.refresh()
             },
             async saveMemory(){
                 const { key, value } = this.memoryForm
