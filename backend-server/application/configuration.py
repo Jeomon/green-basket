@@ -45,6 +45,15 @@ class Config(object):
     SIGNING_KEY=environ.get('GB_SIGNING_KEY') if SANDBOX else _secret('GB_SIGNING_KEY',None)
     # Where the person's web app runs, for approval links an agent hands to the person.
     WEB_URL=environ.get('GB_WEB_URL','http://127.0.0.1:8080').rstrip('/')
+    # The public address of this API: the OAuth issuer and the base of absolute links.
+    PUBLIC_URL=environ.get('GB_PUBLIC_URL',f"http://127.0.0.1:{environ.get('GB_PORT','5000')}").rstrip('/')
+    # The public address of the MCP server (what a connector points at), shown to the person.
+    MCP_URL=environ.get('GB_MCP_PUBLIC_URL','http://127.0.0.1:8811').rstrip('/')+'/mcp'
+    # Razorpay (test keys start rzp_test_). Without keys, sandbox mode tops up the wallet directly.
+    RAZORPAY_KEY_ID=environ.get('RAZORPAY_KEY_ID','')
+    RAZORPAY_KEY_SECRET=environ.get('RAZORPAY_KEY_SECRET','')
+    RAZORPAY_WEBHOOK_SECRET=environ.get('RAZORPAY_WEBHOOK_SECRET','')
+    RAZORPAY_API_URL=environ.get('RAZORPAY_API_URL','https://api.razorpay.com').rstrip('/')
     # Celery: in sandbox mode tasks run inline instead of through Redis.
     task_always_eager=SANDBOX
     task_eager_propagates=False

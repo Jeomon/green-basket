@@ -6,7 +6,7 @@ from product.models import Product
 class Cart(db.Model):
     user_id=db.Column("user_id",db.String,db.ForeignKey(User.id),primary_key=True)
     product_id=db.Column("product_id",db.String,db.ForeignKey(Product.id),primary_key=True)
-    quantity=db.Column("quantity",db.Integer)
+    quantity=db.Column("quantity",db.Float)    # quarter steps for products sold by weight or volume
     product=db.relationship(Product,backref='cart',lazy=True)
     user=db.relationship(User,backref='cart',lazy=True)
 

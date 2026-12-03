@@ -63,7 +63,8 @@ def spec(server_url):
             '/agent/v1/cart':{'get':_op('The cart with totals','cart:read')},
             '/agent/v1/cart/items':{'post':_op('Set a product\'s quantity in the cart','cart:write',
                 body={'type':'object','required':['product_id','quantity'],'properties':{
-                    'product_id':{'type':'string'},'quantity':{'type':'integer','minimum':1,'maximum':100}}},
+                    'product_id':{'type':'string'},'quantity':{'type':'number','minimum':0.25,'maximum':100,
+                                 'description':'A multiple of the product\'s quantity_step: 0.25 for Kg and Litre, else 1'}}},
                 responses={'400':_error('Bad quantity'),'404':_error('No such product'),'409':_error('Not enough stock or expired')})},
             '/agent/v1/cart/items/{product_id}':{'delete':_op('Remove a product from the cart','cart:write',
                 params=[_p('product_id','Product id')],responses={'404':_error('Not in the cart')})},

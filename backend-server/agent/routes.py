@@ -3,8 +3,9 @@ from functools import wraps
 from flask import Blueprint,request,jsonify,g
 from flask_security import auth_token_required,roles_required,current_user
 from application import db
+from application.configuration import Config
 from product.models import Product
-from agent import services,signing,openapi
+from agent import services,signing,openapi,payments
 from agent.errors import ApiError
 from agent.models import Delegation,Approval,AuditLog,CheckoutRecord,Mandate,SCOPES,utcnow
 import json
@@ -22,6 +23,11 @@ def jwks():
     response.headers['Cache-Control']='public, max-age=300'
     return response
 
+@public_api.post('/payments/razorpay/webhook')
+def razorpay_webhook():
+    status,body=payments.handle_webhook(request.get_data(),request.headers.get('X-Razorpay-Signature'))
+    return jsonify(body),status
+
 @public_api.get('/openapi.json')
 def openapi_json():
     return jsonify(openapi.spec(request.host_url.rstrip('/')))
@@ -32,7 +38,7 @@ def llms_txt():
     text=('# Green Basket\n\n'
           '> A grocery store an AI agent can buy from on a person\'s behalf, within limits the person sets.\n\n'
           '- The person creates a delegation in Dashboard > AI Agents and gives you its token. Never ask for their password.\n'
-          '- MCP (Streamable HTTP): the MCP server\'s /mcp endpoint, with "Authorization: Bearer <token>".\n'
+          f'- MCP (Streamable HTTP): {Config.MCP_URL}, with "Authorization: Bearer <token>".\n'
           '- HTTP API: /agent/v1/*, described at /openapi.json.\n'
           '- Checkout needs an Idempotency-Key; reuse it on retry. Over the caps you get status "approval_required" '
           'and an approval_url: give it to the person, do not try to get around the limit.\n'
@@ -83,6 +89,9 @@ def authenticate():
         raise ApiError(401,f'token_{delegation.status}',f'This agent\'s access is {delegation.status}.',
                        hint='Ask the person to create a new delegation.',
                        headers={'WWW-Authenticate':_challenge('invalid_token')})
+    if delegation.access_expires_at is not None and delegation.access_expires_at<=utcnow():
+        raise ApiError(401,'token_expired','This access token has expired.',retryable=True,
+                       hint='Use the refresh token to get a new one.',headers={'WWW-Authenticate':_challenge('invalid_token')})
     delegation.last_used_at=utcnow()
     return delegation
 
@@ -124,6 +133,8 @@ def agent_me():
     wallet=services.get_wallet(g.user.id)
     return jsonify({'agent_name':delegation.agent_name,'acting_for':f'{g.user.first_name} {g.user.last_name}'.strip(),
                     'scopes':delegation.scope_list,'expires_at':delegation.expires_at.isoformat()+'Z',
+                    # The MCP server this token is for (OAuth tokens); None for a token pasted by the person.
+                    'audience':delegation.audience,
                     'wallet_balance_inr':services.inr(wallet.balance_paise),'currency':services.CURRENCY,
                     **services._limits(delegation)})
 
@@ -280,18 +291,32 @@ def WalletTransactionQuery(user_id):
 @human_api.post('/wallet/topup')
 @customer
 def wallet_topup():
+    '''Starts a top-up. With Razorpay the answer is an order for the page to pay; the wallet is
+    credited only once the payment is proven (confirm below, or the webhook).'''
     data=body_json()
     try:
         amount=services.to_paise(data.get('amount_inr'))
     except (TypeError,ValueError):
         raise ApiError(400,'invalid_amount','amount_inr must be a number.')
-    balance=services.top_up(g.user,amount)
+    return jsonify(payments.start_topup(g.user,amount))
+
+@human_api.post('/wallet/topup/confirm')
+@customer
+def wallet_topup_confirm():
+    data=body_json()
+    balance=payments.confirm_from_checkout(g.user,data.get('razorpay_order_id'),data.get('razorpay_payment_id'),
+                                           data.get('razorpay_signature'))
     return jsonify({'balance_inr':services.inr(balance),'currency':services.CURRENCY})
+
+@human_api.get('/wallet/config')
+@customer
+def wallet_config():
+    return jsonify({'provider':payments.provider(),'currency':services.CURRENCY})
 
 @human_api.get('/scopes')
 @customer
 def scopes():
-    return jsonify({'scopes':[{'name':name,'description':text} for name,text in SCOPES.items()]})
+    return jsonify({'scopes':[{'name':name,'description':text} for name,text in SCOPES.items()],'mcp_url':Config.MCP_URL})
 
 @human_api.get('/delegations')
 @customer

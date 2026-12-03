@@ -8,7 +8,7 @@ class Order(db.Model):
     name=db.Column('name',db.String,nullable=False)
     category=db.Column('category',db.String,nullable=False)
     supplier=db.Column("supplier",db.String,nullable=False)
-    quantity=db.Column("quantity",db.Integer,nullable=False)
+    quantity=db.Column("quantity",db.Float,nullable=False)
     unit=db.Column('unit',db.String,nullable=False)
     price=db.Column("price",db.Float,nullable=False)
     user_id=db.Column("user_id",db.String,db.ForeignKey(User.id))

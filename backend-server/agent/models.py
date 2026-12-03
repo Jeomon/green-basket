@@ -34,6 +34,11 @@ class Delegation(db.Model):
     expires_at=db.Column(db.DateTime,nullable=False)
     revoked_at=db.Column(db.DateTime,nullable=True)
     last_used_at=db.Column(db.DateTime,nullable=True)
+    # Set for delegations made through OAuth (a connector's "Sign in"): the client, the resource the
+    # token is for (RFC 8707 audience) and when the current access token expires (refresh renews it).
+    oauth_client_id=db.Column(db.String,nullable=True)
+    audience=db.Column(db.String,nullable=True)
+    access_expires_at=db.Column(db.DateTime,nullable=True)
     user=db.relationship(User,backref='delegations',lazy=True)
 
     @property
@@ -86,9 +91,21 @@ class WalletTransaction(db.Model):
     user_id=db.Column(db.String,db.ForeignKey(User.id),nullable=False)
     delta_paise=db.Column(db.Integer,nullable=False)
     kind=db.Column(db.String,nullable=False)          # topup, purchase
-    ref=db.Column(db.String,nullable=True)            # receipt id for a purchase
+    ref=db.Column(db.String,nullable=True)            # receipt id for a purchase, provider order id for a top-up
     created_at=db.Column(db.DateTime,nullable=False,default=utcnow)
 
+class TopUp(db.Model):
+    '''A wallet top-up paid through a payment provider. The wallet is credited once, when the
+    provider confirms payment, for the amount recorded here (never an amount sent by the browser).'''
+    id=db.Column(db.String,primary_key=True,default=lambda: 'top_'+uuid4().hex[:16])
+    user_id=db.Column(db.String,db.ForeignKey(User.id),nullable=False)
+    provider=db.Column(db.String,nullable=False)      # razorpay
+    provider_order_id=db.Column(db.String,nullable=False,unique=True)
+    provider_payment_id=db.Column(db.String,nullable=True)
+    amount_paise=db.Column(db.Integer,nullable=False)
+    status=db.Column(db.String,nullable=False,default='created')   # created, paid
+    created_at=db.Column(db.DateTime,nullable=False,default=utcnow)
+    paid_at=db.Column(db.DateTime,nullable=True)
 class CheckoutRecord(db.Model):
     '''One finished checkout. Keyed by an idempotency key so a retry returns the same receipt.'''
     id=db.Column(db.String,primary_key=True,default=lambda: str(uuid4()))
@@ -125,3 +142,40 @@ class MemoryEntry(db.Model):
     delegation_id=db.Column(db.String,nullable=True)
     updated_at=db.Column(db.DateTime,nullable=False,default=utcnow)
     __table_args__=(db.UniqueConstraint('user_id','key',name='uq_memory_user_key'),)
+
+# ---------- OAuth (the store as authorization server for MCP connectors) ----------
+
+class OAuthClient(db.Model):
+    '''A client that may ask the person for access: registered (DCR) or identified by the URL of its
+    metadata document (CIMD), which is fetched and cached.'''
+    client_id=db.Column(db.String,primary_key=True)
+    kind=db.Column(db.String,nullable=False)          # dcr, cimd
+    client_name=db.Column(db.String,nullable=False)
+    redirect_uris=db.Column(db.Text,nullable=False)   # JSON list
+    secret_hash=db.Column(db.String,nullable=True)    # confidential DCR clients only
+    created_at=db.Column(db.DateTime,nullable=False,default=utcnow)
+    fetched_at=db.Column(db.DateTime,nullable=True)
+
+class OAuthRequest(db.Model):
+    '''One authorization request, from /oauth/authorize until its code is exchanged.'''
+    id=db.Column(db.String,primary_key=True,default=lambda: 'areq_'+uuid4().hex)
+    client_id=db.Column(db.String,nullable=False)
+    redirect_uri=db.Column(db.String,nullable=False)
+    state=db.Column(db.String,nullable=True)
+    code_challenge=db.Column(db.String,nullable=False)
+    scope=db.Column(db.String,nullable=True)
+    resource=db.Column(db.String,nullable=False)
+    status=db.Column(db.String,nullable=False,default='pending')   # pending, approved, denied, used
+    user_id=db.Column(db.String,nullable=True)
+    delegation_id=db.Column(db.String,nullable=True)
+    code_hash=db.Column(db.String,nullable=True,unique=True)
+    created_at=db.Column(db.DateTime,nullable=False,default=utcnow)
+    code_expires_at=db.Column(db.DateTime,nullable=True)
+
+class OAuthGrant(db.Model):
+    '''The refresh token of a delegation made through OAuth. Rotated on every use.'''
+    id=db.Column(db.Integer,primary_key=True,autoincrement=True)
+    delegation_id=db.Column(db.String,db.ForeignKey(Delegation.id),nullable=False,unique=True)
+    client_id=db.Column(db.String,nullable=False)
+    refresh_hash=db.Column(db.String,nullable=False,unique=True)
+    created_at=db.Column(db.DateTime,nullable=False,default=utcnow)
