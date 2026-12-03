@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime,timezone
 from uuid import uuid4
 from application import db
 from user.models import User
@@ -11,10 +11,13 @@ SCOPES={
     'cart:write':'Add to and remove from the cart',
     'order:place':'Check out the cart and pay from the wallet',
     'order:read':'Read past orders and receipts',
+    'memory:read':'Read your saved preferences (diet, dislikes, usual basket)',
+    'memory:write':'Save and change your preferences',
 }
 
 def utcnow():
-    return datetime.utcnow()
+    '''Naive UTC, matching the naive DateTime columns.'''
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 class Delegation(db.Model):
     '''A person lets one agent act for them, with limits. The agent holds a token; only its hash is stored.'''
@@ -96,3 +99,29 @@ class CheckoutRecord(db.Model):
     receipt=db.Column(db.Text,nullable=False)         # JSON, signed
     created_at=db.Column(db.DateTime,nullable=False,default=utcnow)
     __table_args__=(db.UniqueConstraint('scope','idempotency_key',name='uq_checkout_scope_key'),)
+
+class Mandate(db.Model):
+    '''A signed record of what the person authorised, in the style of AP2 mandates.
+
+    kind "intent": made when the person creates a delegation (who, what scopes, caps, expiry).
+    kind "cart": made when the person approves a specific cart that was over the caps.
+    A receipt names the mandate that authorised it, so a purchase can be traced to a consent.'''
+    id=db.Column(db.String,primary_key=True,default=lambda: 'mdt_'+uuid4().hex[:16])
+    kind=db.Column(db.String,nullable=False)          # intent, cart
+    user_id=db.Column(db.String,db.ForeignKey(User.id),nullable=False)
+    delegation_id=db.Column(db.String,db.ForeignKey(Delegation.id),nullable=False)
+    approval_id=db.Column(db.String,nullable=True)
+    payload=db.Column(db.Text,nullable=False)         # JSON, exactly what was signed
+    signature=db.Column(db.Text,nullable=False)       # JSON
+    created_at=db.Column(db.DateTime,nullable=False,default=utcnow)
+
+class MemoryEntry(db.Model):
+    '''One thing the person (or an agent with memory:write) saved about the person's preferences.'''
+    id=db.Column(db.Integer,primary_key=True,autoincrement=True)
+    user_id=db.Column(db.String,db.ForeignKey(User.id),nullable=False)
+    key=db.Column(db.String,nullable=False)
+    value=db.Column(db.Text,nullable=False)
+    written_by=db.Column(db.String,nullable=False)    # 'user' or the agent's name
+    delegation_id=db.Column(db.String,nullable=True)
+    updated_at=db.Column(db.DateTime,nullable=False,default=utcnow)
+    __table_args__=(db.UniqueConstraint('user_id','key',name='uq_memory_user_key'),)

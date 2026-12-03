@@ -38,7 +38,8 @@ def test_only_a_hash_of_the_token_is_stored(shop):
     delegation=shop.delegate()
     with app.app_context():
         from agent.models import Delegation
-        row=Delegation.query.get(delegation['id'])
+        from application import db
+        row=db.session.get(Delegation,delegation['id'])
         assert delegation['token'] not in row.token_hash
         assert row.token_hash!=delegation['token']
     listed=shop.client.get('/me/delegations',headers=shop.human).json['delegations'][0]

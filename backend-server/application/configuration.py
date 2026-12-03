@@ -40,8 +40,11 @@ class Config(object):
     SECURITY_TOKEN_AUTHENTICATION_HEADER="Authentication-Token"
     SQLALCHEMY_DATABASE_URI=environ.get('GB_DATABASE_URL') or "sqlite:///" + path.join(root_path,'database','greenbasket.sqlite3')
     ADMIN_PASSWORD=_secret('GB_ADMIN_PASSWORD','123')
-    # Key that signs order receipts, so an agent can keep a proof of purchase.
-    RECEIPT_SIGNING_KEY=_secret('GB_RECEIPT_KEY','sandbox-only-receipt-key')
+    # Ed25519 seed (base64url, 32 bytes) that signs receipts and mandates. The public half is served
+    # at /.well-known/jwks.json. In sandbox mode, if unset, a key is generated once into temp/.
+    SIGNING_KEY=environ.get('GB_SIGNING_KEY') if SANDBOX else _secret('GB_SIGNING_KEY',None)
+    # Where the person's web app runs, for approval links an agent hands to the person.
+    WEB_URL=environ.get('GB_WEB_URL','http://127.0.0.1:8080').rstrip('/')
     # Celery: in sandbox mode tasks run inline instead of through Redis.
     task_always_eager=SANDBOX
     task_eager_propagates=False
