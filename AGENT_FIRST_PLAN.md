@@ -227,7 +227,7 @@ Built and verified (backend tests: 88 passing, including an 11-attack red-team s
 | 8. WebMCP | Not started. |
 
 ### Known gaps
-- **Not tested against Claude's real connector dialog.** OAuth, URL elicitation and the basket card were exercised with the official MCP Python client and a minimal MCP Apps host in Chrome. A real connector needs HTTPS on port 443 for the MCP server, the API and the web app, and whether a client renders URL elicitation or MCP Apps is up to that client; without them the agent still gets `approval_url` and plain JSON.
+- **Claude's real connector: sign-in and a purchase tested; the approval path in Claude not yet.** Through cloudflared quick tunnels, claude.ai added the connector, detected OAuth, used its own Client ID Metadata Document (fetched and validated by the store), redeemed the code and called the tools: it searched, added 1.5 Kg tomatoes and 2 Litres milk and paid 172 INR with a signed receipt citing the intent mandate. Not yet seen in Claude: an over-cap checkout, and whether it renders URL elicitation or the basket card.
 - **No live Razorpay payment yet.** The integration was tested against a local stand-in for the Orders API with real signature formulas; a test-mode payment needs `rzp_test_` keys, and the webhook needs a public URL.
 - **The prompt-injection tests check the store, not the model.** They play an agent that obeys injected text and show the limits still hold; they do not measure whether a particular LLM gets fooled.
 - Mobile widths were not rechecked for the new sections and the consent page.
