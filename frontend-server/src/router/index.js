@@ -133,6 +133,16 @@ const routes = [
             }
           },
           {
+            // An AI app's "Sign in" lands here (from the store's /oauth/authorize).
+            path: 'oauth/consent',
+            name: 'customer_oauth_consent',
+            component: ()=>import('../views/user/customer/OAuthConsent.vue'),
+            meta: {
+              auth: true,
+              role: 'customer'
+            }
+          },
+          {
             path: 'dashboard',
             component: ()=>import('../views/user/customer/Dashboard.vue'),
             children: [
