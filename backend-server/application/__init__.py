@@ -28,7 +28,7 @@ from category.models import Category
 from cart.models import Cart
 from order.models import Order
 from review.models import Review
-from agent.models import Delegation,Approval,AuditLog,WalletTransaction,CheckoutRecord,Mandate,MemoryEntry
+from agent.models import Delegation,Approval,AuditLog,WalletTransaction,CheckoutRecord,Mandate,MemoryEntry,TopUp,OAuthClient,OAuthRequest,OAuthGrant
 
 user_datastore=SQLAlchemyUserDatastore(db,User,Role)
 security=Security(app,user_datastore)
@@ -63,6 +63,15 @@ app.extensions['celery']=celery
 
 with app.app_context():
     db.create_all()
+    # create_all makes new tables but never alters existing ones: add columns introduced since.
+    from sqlalchemy import inspect,text
+    _added={'delegation':{'oauth_client_id':'VARCHAR','audience':'VARCHAR','access_expires_at':'DATETIME'}}
+    for _table,_columns in _added.items():
+        _have={c['name'] for c in inspect(db.engine).get_columns(_table)}
+        for _name,_type in _columns.items():
+            if _name not in _have:
+                db.session.execute(text(f'ALTER TABLE {_table} ADD COLUMN {_name} {_type}'))
+    db.session.commit()
     roles=[{'name': 'Customer', 'description': 'Can search, buy, review products and much more.'},
           {'name': 'Admin', 'description': 'Can monitor the activities in the application'},
           {'name': 'Manager', 'description': 'Add or remove also edit categories, products, etc.'}]
@@ -127,6 +136,8 @@ from agent.routes import agent_api,human_api,public_api
 app.register_blueprint(agent_api)
 app.register_blueprint(human_api)
 app.register_blueprint(public_api)
+from agent.oauth import oauth_api
+app.register_blueprint(oauth_api)
 
 @celery.on_after_configure.connect
 def setup_periodic_tasks(sender, **kwargs):

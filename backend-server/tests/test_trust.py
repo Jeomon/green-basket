@@ -161,3 +161,29 @@ def test_openapi_documents_every_agent_route(shop):
 def test_llms_txt_points_at_the_api_and_the_rules(shop):
     text=shop.client.get('/llms.txt').get_data(as_text=True)
     assert '/openapi.json' in text and 'approval_url' in text and 'Idempotency-Key' in text
+
+
+# ---------- quantities by weight ----------
+
+def test_weight_products_take_quarter_steps_and_price_exactly(shop):
+    delegation=shop.delegate()
+    head=shop.bearer(delegation)
+    tomato=shop.client.get('/agent/v1/products?q=tomato',headers=head).json['products'][0]
+    assert tomato['unit']=='Kg' and tomato['quantity_step']==0.25
+    cart=add(shop,delegation,'Tomato',1.25).json
+    assert cart['items'][0]['quantity']==1.25 and cart['total_inr']==50    # 40 INR/Kg
+    receipt=checkout(shop,delegation).json['receipt']
+    assert receipt['lines'][0]['quantity']==1.25 and receipt['total_paise']==5000
+    assert shop.stock('Tomato')==48.75 and shop.balance()==2000-50
+
+def test_weight_products_reject_odd_fractions(shop):
+    delegation=shop.delegate()
+    response=add(shop,delegation,'Tomato',0.3)
+    assert response.status_code==400 and response.json['error']['quantity_step']==0.25
+    assert add(shop,delegation,'Tomato',0.1).status_code==400
+
+def test_unit_products_stay_whole(shop):
+    delegation=shop.delegate()
+    response=add(shop,delegation,'Butter',1.5)    # sold per 100 g pack
+    assert response.status_code==400 and response.json['error']['quantity_step']==1
+    assert add(shop,delegation,'Butter',2.0).json['items'][0]['quantity']==2

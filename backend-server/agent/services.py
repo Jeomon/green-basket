@@ -24,6 +24,28 @@ from agent import signing
 
 CURRENCY='INR'
 MAX_LINE_QUANTITY=100
+# Products sold by weight or volume can be bought in quarter steps (0.25 Kg); everything else in whole units.
+LOOSE_UNITS={'kg','litre','liter','l'}
+LOOSE_STEP=0.25
+
+def quantity_step(product):
+    return LOOSE_STEP if (product.unit or '').strip().lower() in LOOSE_UNITS else 1
+
+def normalise_quantity(quantity,product):
+    '''A valid quantity for this product, as an int when it is whole, else ApiError.'''
+    step=quantity_step(product)
+    rule=(f'a multiple of {step} {product.unit} from {step} to {MAX_LINE_QUANTITY}' if step!=1
+          else f'a whole number from 1 to {MAX_LINE_QUANTITY}')
+    if isinstance(quantity,bool) or not isinstance(quantity,(int,float)):
+        raise ApiError(400,'invalid_quantity',f'quantity for {product.name} must be {rule}.',quantity_step=step)
+    steps=quantity/step
+    if quantity<step or quantity>MAX_LINE_QUANTITY or abs(steps-round(steps))>1e-9:
+        raise ApiError(400,'invalid_quantity',f'quantity for {product.name} must be {rule}.',quantity_step=step)
+    quantity=round(steps)*step
+    return int(quantity) if quantity==int(quantity) else quantity
+
+def tidy_quantity(quantity):
+    return int(quantity) if quantity==int(quantity) else quantity
 
 # ---------- money ----------
 
@@ -90,7 +112,7 @@ def product_view(product,ratings=None):
     rating,count=ratings.get(product.id,(None,0))
     return {'id':product.id,'name':product.name,'category':product.category.name,
             'vegetarian':product.category.vegetarian,
-            'unit':product.unit,'price_inr':inr(unit_price_paise(product)),
+            'unit':product.unit,'quantity_step':quantity_step(product),'price_inr':inr(unit_price_paise(product)),
             'list_price_inr':product.price,'discount_percent':product.discount or 0,
             'in_stock':product.inventory,'origin':product.origin,'supplier':product.supplier,
             'expiry_date':product.expiry_date.strftime('%Y-%m-%d'),
@@ -131,8 +153,9 @@ def cart_lines(user):
     for item in Cart.query.filter_by(user_id=user.id).all():
         product=item.product
         unit=unit_price_paise(product)
-        lines.append({'product_id':product.id,'name':product.name,'unit':product.unit,'quantity':item.quantity,
-                      'unit_price_paise':unit,'line_total_paise':unit*item.quantity,'in_stock':product.inventory})
+        quantity=tidy_quantity(item.quantity)
+        lines.append({'product_id':product.id,'name':product.name,'unit':product.unit,'quantity':quantity,
+                      'unit_price_paise':unit,'line_total_paise':int(round(unit*quantity)),'in_stock':product.inventory})
     lines.sort(key=lambda l:l['name'])
     return lines
 
@@ -150,11 +173,10 @@ def cart_fingerprint(lines):
     return hashlib.sha256(canon.encode()).hexdigest()
 
 def set_cart_item(user,product_id,quantity):
-    if not isinstance(quantity,int) or isinstance(quantity,bool) or quantity<1 or quantity>MAX_LINE_QUANTITY:
-        raise ApiError(400,'invalid_quantity',f'quantity must be a whole number from 1 to {MAX_LINE_QUANTITY}.')
     product=db.session.get(Product,product_id)
     if product is None:
         raise ApiError(404,'product_not_found','No product with that id.',hint='Use search_products to find valid ids.')
+    quantity=normalise_quantity(quantity,product)
     if product.expiry_date<date.today():
         raise ApiError(409,'product_expired',f'{product.name} is past its expiry date.')
     if quantity>product.inventory:
@@ -230,7 +252,7 @@ def approval_url(approval):
 
 def _approval_body(approval,delegation):
     return {'status':'approval_required','approval_id':approval.id,'amount_inr':inr(approval.amount_paise),
-            'reason':approval.reason,
+            'reason':approval.reason,'items':json.loads(approval.cart_summary),
             'message':'This purchase is over the limits the person set for this agent. They have been asked to approve it.',
             'approval_url':approval_url(approval),
             'next_step':'Give the person approval_url to approve or reject, then call GET '
@@ -422,7 +444,8 @@ def delegation_view(delegation):
             'expires_at':delegation.expires_at.isoformat()+'Z',
             'revoked_at':delegation.revoked_at.isoformat()+'Z' if delegation.revoked_at else None,
             'last_used_at':delegation.last_used_at.isoformat()+'Z' if delegation.last_used_at else None,
-            'token_prefix':delegation.token_prefix,**_limits(delegation)}
+            'token_prefix':delegation.token_prefix,'connected_by':'oauth' if delegation.oauth_client_id else 'token',
+            **_limits(delegation)}
 
 def validate_scopes(scopes):
     if not isinstance(scopes,list) or not scopes:
