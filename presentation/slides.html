@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Green Basket slides</title>
+<style>
+  :root{
+    --bg:#f5f6f0; --ink:#13251a; --muted:#5b6b60; --green:#15803d; --green-d:#14532d;
+    --green-l:#dcfce7; --amber:#b45309; --amber-l:#fef3c7; --red:#b91c1c; --red-l:#fee2e2; --line:#d9ded4;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1920px;height:1080px;overflow:hidden;background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-ui,sans-serif}
+  .slide{display:none;width:1920px;height:1080px;padding:120px 150px;position:relative}
+  .slide.on{display:flex;flex-direction:column}
+  .kicker{font-size:30px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--green)}
+  h1{font-size:132px;line-height:1.02;font-weight:800;letter-spacing:-.03em}
+  h2{font-size:84px;line-height:1.06;font-weight:800;letter-spacing:-.025em;max-width:1500px}
+  .lead{font-size:44px;line-height:1.35;color:var(--muted);max-width:1450px}
+  .brand{position:absolute;left:150px;bottom:80px;display:flex;align-items:center;gap:18px;font-size:30px;font-weight:700;color:var(--green-d)}
+  .dot{width:26px;height:26px;border-radius:50%;background:var(--green)}
+  .basket{width:84px;height:84px}
+
+  /* 1 title */
+  #s1{justify-content:center}
+  #s1 h1{margin:34px 0 38px;color:var(--green-d)}
+  #s1 .rule{width:160px;height:10px;border-radius:5px;background:var(--green);margin-bottom:48px}
+
+  /* 2 problem */
+  .row{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;margin-top:80px}
+  .tile{background:#fff;border:2px solid var(--line);border-radius:28px;padding:48px 44px}
+  .tile .big{font-size:52px;font-weight:800;margin-bottom:16px}
+  .tile p{font-size:32px;line-height:1.4;color:var(--muted)}
+  .tile.bad{border-color:#f3c4c4}
+  .tile.bad .big{color:var(--red)}
+  .foot{margin-top:auto;font-size:38px;color:var(--ink);font-weight:600}
+
+  /* 3 solution diagram */
+  .flow{display:flex;align-items:stretch;gap:0;margin-top:70px}
+  .node{background:#fff;border:2px solid var(--line);border-radius:28px;padding:36px 34px;display:flex;flex-direction:column;justify-content:center}
+  .node h3{font-size:40px;font-weight:800;margin-bottom:10px}
+  .node p{font-size:27px;line-height:1.4;color:var(--muted)}
+  .arrow{display:flex;align-items:center;justify-content:center;width:90px;font-size:56px;color:var(--green)}
+  .layer{flex:1.9;background:var(--green-d);border-color:var(--green-d);color:#fff}
+  .layer h3{color:#fff}
+  .chips{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+  .chip{background:rgba(255,255,255,.12);border-radius:16px;padding:16px 20px;font-size:27px;font-weight:600}
+  .chip.amber{background:#facc15;color:#422006}
+
+  /* 7 engineering */
+  #s7{padding-top:90px;padding-bottom:150px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:54px}
+  .eng{background:#fff;border:2px solid var(--line);border-radius:28px;padding:34px 40px;display:flex;gap:30px;align-items:flex-start}
+  .eng .n{flex:none;width:64px;height:64px;border-radius:18px;background:var(--green-l);color:var(--green-d);font-size:34px;font-weight:800;display:flex;align-items:center;justify-content:center}
+  .eng h3{font-size:38px;font-weight:800;margin-bottom:8px}
+  .eng p{font-size:29px;line-height:1.4;color:var(--muted)}
+  .stat{margin-top:auto;display:flex;align-items:baseline;gap:26px}
+  .stat b{font-size:120px;font-weight:800;color:var(--green);line-height:1}
+  .stat span{font-size:40px;color:var(--muted)}
+
+  /* 8 close */
+  #s8{justify-content:center}
+  #s8 h2{font-size:110px;color:var(--green-d);margin:30px 0 50px}
+  .next{display:flex;gap:26px;margin-top:20px}
+  .pill{border:2px solid var(--green);color:var(--green-d);border-radius:999px;padding:20px 40px;font-size:34px;font-weight:700;background:#fff}
+  .tag{margin-top:70px;font-size:50px;font-weight:700}
+
+  /* title byline, 9 team */
+  .byline{margin-top:22px;font-size:36px;color:var(--muted)}
+  .byline b{color:var(--green-d)}
+  #s9{justify-content:center}
+  #s9 .team{font-size:112px;color:var(--green-d);margin:18px 0 70px}
+  .members{display:grid;grid-template-columns:repeat(4,1fr);gap:30px;max-width:1620px}
+  .m{background:#fff;border:2px solid var(--line);border-radius:28px;padding:36px 30px;display:flex;flex-direction:column;align-items:flex-start;gap:22px}
+  .m i{font-style:normal;width:78px;height:78px;border-radius:22px;background:var(--green-l);color:var(--green-d);display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800}
+  .m span{font-size:33px;font-weight:700;line-height:1.2;white-space:nowrap}
+  .thanks{margin-top:70px;font-size:32px;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="logo" viewBox="0 0 64 64">
+    <circle cx="32" cy="32" r="32" fill="#15803d"/>
+    <path d="M14 26h36l-4.5 20a4 4 0 0 1-3.9 3H22.4a4 4 0 0 1-3.9-3z" fill="#fff"/>
+    <path d="M22 26l8-12M42 26l-8-12" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <path d="M26 33v9M32 33v9M38 33v9" stroke="#15803d" stroke-width="3.2" stroke-linecap="round"/>
+  </symbol>
+</svg>
+
+<section class="slide" id="s1">
+  <svg class="basket"><use href="#logo"/></svg>
+  <h1>Green Basket</h1>
+  <div class="rule"></div>
+  <p class="lead">A grocery store an AI agent can safely buy from, on a person's behalf.</p>
+  <p class="kicker" style="margin-top:60px">Software built for agents</p>
+  <p class="byline">by <b>Gradient AI Labs</b></p>
+</section>
+
+<section class="slide" id="s2">
+  <p class="kicker">The problem</p>
+  <h2 style="margin-top:28px">Today, an agent shops with your password.</h2>
+  <div class="row">
+    <div class="tile bad"><div class="big">No limits</div><p>It can spend anything you can, on anything.</p></div>
+    <div class="tile bad"><div class="big">No record</div><p>Nothing shows what the agent did, or tried to do.</p></div>
+    <div class="tile bad"><div class="big">No take-back</div><p>You can't revoke it without changing your password.</p></div>
+  </div>
+  <p class="foot">An agent can't prove who it acts for. A store can't tell an agent from its owner.</p>
+</section>
+
+<section class="slide" id="s3">
+  <p class="kicker">The solution</p>
+  <h2 style="margin-top:28px">A delegation layer between agents and the store.</h2>
+  <div class="flow">
+    <div class="node" style="flex:1"><h3>Person</h3><p>Gives an agent scoped, capped, expiring access.</p></div>
+    <div class="arrow">&rarr;</div>
+    <div class="node" style="flex:1"><h3>Agent</h3><p>Claude or any MCP client, holding a token, never the password.</p></div>
+    <div class="arrow">&rarr;</div>
+    <div class="node layer">
+      <h3>Remote MCP + agent layer</h3>
+      <div class="chips">
+        <div class="chip">Delegated identity</div>
+        <div class="chip">Scoped permissions</div>
+        <div class="chip amber">Caps + human approval</div>
+        <div class="chip">Wallet</div>
+        <div class="chip">Signed receipts</div>
+        <div class="chip">Audit log</div>
+      </div>
+    </div>
+    <div class="arrow">&rarr;</div>
+    <div class="node" style="flex:.8"><h3>Store</h3><p>Catalog, cart, checkout.</p></div>
+  </div>
+</section>
+
+<section class="slide" id="s7">
+  <p class="kicker">Under the hood</p>
+  <h2 style="margin-top:28px">Guards that hold, even when agents retry.</h2>
+  <div class="grid2">
+    <div class="eng"><div class="n">1</div><div><h3>Guarded in the database</h3><p>Stock and wallet balance are checked inside the update, so they can never go negative.</p></div></div>
+    <div class="eng"><div class="n">2</div><div><h3>Idempotent checkout</h3><p>A retried checkout returns the same receipt. Never charged twice.</p></div></div>
+    <div class="eng"><div class="n">3</div><div><h3>Signed receipts</h3><p>Every order carries an Ed25519 signature anyone can verify with the store's public key.</p></div></div>
+    <div class="eng"><div class="n">4</div><div><h3>Approvals can't be swapped</h3><p>An approval is void if the cart changes after the agent asked.</p></div></div>
+  </div>
+  <div class="stat"><b>88</b><span>tests, plus a scripted agent that checks every guard on every run</span></div>
+</section>
+
+<section class="slide" id="s8">
+  <p class="kicker">Green Basket is one store</p>
+  <h2>The layer is the road.</h2>
+  <p class="lead">Identity, permissions and payments that any store can give to agents.</p>
+  <div class="next" style="margin-top:56px">
+    <span class="pill">Remote MCP for Claude</span>
+    <span class="pill">WebMCP in the browser</span>
+    <span class="pill">Same guards on both</span>
+  </div>
+  <p class="tag">Agents should be first-class customers.</p>
+</section>
+
+<section class="slide" id="s9">
+  <svg class="basket"><use href="#logo"/></svg>
+  <p class="kicker" style="margin-top:44px">Built by</p>
+  <h2 class="team">Gradient AI Labs</h2>
+  <div class="members">
+    <div class="m"><i>JG</i><span>Jeomon George</span></div>
+    <div class="m"><i>MP</i><span>Maria Paul T</span></div>
+    <div class="m"><i>MR</i><span>Mohammed Rishal C</span></div>
+    <div class="m"><i>RN</i><span>Rasia Naseem</span></div>
+  </div>
+  <p class="thanks">Green Basket · a grocery store an AI agent can safely buy from</p>
+</section>
+
+<div class="brand"><svg style="width:40px;height:40px"><use href="#logo"/></svg>Green Basket</div>
+
+<script>
+  const id = new URLSearchParams(location.search).get('s') || 's1';
+  document.getElementById(id).classList.add('on');
+  document.querySelector('.brand').style.display = 'none';   // the subtitles use that space
+</script>
+</body>
+</html>

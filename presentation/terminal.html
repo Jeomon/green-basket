@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GroceryBot over MCP</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1920px;height:1080px;overflow:hidden;background:#f5f6f0;
+    font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif}
+  .head{position:absolute;left:110px;top:70px;right:110px;display:flex;align-items:baseline;gap:24px}
+  .head b{font-size:46px;color:#14532d;font-weight:800}
+  .head span{font-size:30px;color:#5b6b60}
+  .win{position:absolute;left:110px;right:110px;top:160px;bottom:70px;background:#0f1a14;border-radius:26px;
+    box-shadow:0 30px 80px rgba(20,40,28,.25);overflow:hidden;display:flex;flex-direction:column}
+  .bar{height:58px;flex:none;background:#18261e;display:flex;align-items:center;gap:12px;padding:0 26px}
+  .bar i{width:16px;height:16px;border-radius:50%;background:#3b4a41}
+  .bar em{margin-left:16px;font-style:normal;color:#8fa597;font-size:22px;font-family:Consolas,"Cascadia Mono",monospace}
+  #out{flex:1;padding:26px 40px;font-family:"Cascadia Mono",Consolas,monospace;font-size:27px;line-height:1.5;color:#d6e2da;
+    overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+  .l{white-space:pre;overflow:hidden;text-overflow:ellipsis}
+  .call{color:#e8f0ea}.call::before{content:"› ";color:#4ade80}
+  .ok{color:#86efac;padding-left:34px}.ok::before{content:"✓ "}
+  .deny{color:#fca5a5;padding-left:34px}.deny::before{content:"✗ "}
+  .wait{color:#fcd34d;padding-left:34px}.wait::before{content:"⏸ "}
+  .sys{color:#8fa597}.sys::before{content:"# "}
+  .cur{display:inline-block;width:14px;height:28px;background:#4ade80;vertical-align:-4px;animation:b 1s steps(1) infinite}
+  @keyframes b{50%{opacity:0}}
+</style>
+</head>
+<body>
+<div class="head"><b>GroceryBot</b><span>an AI agent shopping for Asha over the remote MCP server</span></div>
+<div class="win">
+  <div class="bar"><i></i><i></i><i></i><em>mcp://127.0.0.1:8811/mcp  ·  x-api-key: gb_••••••••</em></div>
+  <div id="out"></div>
+</div>
+<script>
+  window.done = false;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  window.play = async (log) => {
+    const out = document.getElementById('out');
+    await sleep(700);
+    for (const [kind, text] of log) {
+      const el = document.createElement('div');
+      el.className = 'l ' + kind;
+      out.appendChild(el);
+      if (kind === 'call') {
+        const cur = document.createElement('span'); cur.className = 'cur';
+        for (const ch of text) { el.textContent += ch; el.appendChild(cur); await sleep(22); }
+        cur.remove();
+        await sleep(260);
+      } else {
+        el.textContent = text;
+        await sleep(kind === 'sys' ? 500 : 650);
+      }
+    }
+    await sleep(400);
+    window.done = true;
+  };
+</script>
+</body>
+</html>
