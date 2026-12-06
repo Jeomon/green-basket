@@ -1,0 +1,327 @@
+1
+00:00:00,250 --> 00:00:02,190
+The internet was built for people:
+
+2
+00:00:02,190 --> 00:00:05,799
+forms, buttons, logins, checkout pages.
+
+3
+00:00:05,799 --> 00:00:06,754
+But more and more
+
+4
+00:00:06,754 --> 00:00:09,349
+the one shopping isn't a person.
+
+5
+00:00:09,349 --> 00:00:11,653
+It's an agent, acting for one.
+
+6
+00:00:11,653 --> 00:00:14,446
+And today, there's no safe way to let it.
+
+7
+00:00:15,190 --> 00:00:16,847
+Hand an agent your password
+
+8
+00:00:16,847 --> 00:00:18,877
+and it can do anything you can.
+
+9
+00:00:18,877 --> 00:00:20,406
+It can spend without limits
+
+10
+00:00:20,406 --> 00:00:22,247
+leave no record of what it did
+
+11
+00:00:22,247 --> 00:00:24,494
+and there's no way to take it back.
+
+12
+00:00:24,494 --> 00:00:25,867
+An agent can't prove who
+
+13
+00:00:25,867 --> 00:00:26,960
+it acts for, and a store can't
+
+14
+00:00:26,960 --> 00:00:29,738
+tell an agent from its owner.
+
+15
+00:00:30,370 --> 00:00:32,103
+Green Basket is a grocery
+
+16
+00:00:32,103 --> 00:00:33,615
+store built for agents.
+
+17
+00:00:33,615 --> 00:00:36,478
+But the real product is the layer
+
+18
+00:00:36,478 --> 00:00:38,271
+underneath it: delegated identity
+
+19
+00:00:38,271 --> 00:00:39,146
+scoped permissions
+
+20
+00:00:39,146 --> 00:00:42,428
+spending caps with a human approval step
+
+21
+00:00:42,428 --> 00:00:44,910
+a wallet, signed receipts and an audit log.
+
+22
+00:00:44,910 --> 00:00:48,251
+Agents reach it through a remote MCP server
+
+23
+00:00:48,251 --> 00:00:51,204
+so Claude, or any MCP client, can shop.
+
+24
+00:00:51,870 --> 00:00:53,576
+It starts with the person.
+
+25
+00:00:53,576 --> 00:00:55,112
+On the AI Agents page
+
+26
+00:00:55,112 --> 00:00:57,817
+Asha gives GroceryBot access.
+
+27
+00:00:57,817 --> 00:01:00,628
+It may search, fill a cart and check out
+
+28
+00:01:00,628 --> 00:01:02,286
+up to five hundred rupees per order
+
+29
+00:01:02,286 --> 00:01:04,334
+and six hundred in total.
+
+30
+00:01:04,334 --> 00:01:06,133
+She gets a token once.
+
+31
+00:01:06,133 --> 00:01:08,375
+The agent never sees her password
+
+32
+00:01:08,375 --> 00:01:09,460
+and the store keeps only
+
+33
+00:01:09,460 --> 00:01:11,089
+a hash of the token.
+
+34
+00:01:11,690 --> 00:01:14,467
+Here's Claude, connected to the store's MCP
+
+35
+00:01:14,467 --> 00:01:17,034
+server with an access token like that one
+
+36
+00:01:17,034 --> 00:01:18,694
+and its limits on the right.
+
+37
+00:01:18,694 --> 00:01:21,220
+Asha asks for tomatoes and milk.
+
+38
+00:01:21,220 --> 00:01:22,990
+Claude searches the catalog
+
+39
+00:01:22,990 --> 00:01:25,394
+fills the basket, tells her the total
+
+40
+00:01:25,394 --> 00:01:27,833
+and pays a hundred and seventy-two rupees.
+
+41
+00:01:27,833 --> 00:01:30,020
+It gets back a signed receipt.
+
+42
+00:01:30,470 --> 00:01:33,430
+Then she asks for fifteen kilos of tomatoes:
+
+43
+00:01:33,430 --> 00:01:36,563
+six hundred rupees, over the per-order cap.
+
+44
+00:01:36,563 --> 00:01:37,771
+Checkout doesn't fail
+
+45
+00:01:37,771 --> 00:01:39,935
+and it doesn't go through.
+
+46
+00:01:39,935 --> 00:01:42,576
+It comes back with "approval required"
+
+47
+00:01:42,576 --> 00:01:43,736
+nothing is spent
+
+48
+00:01:43,736 --> 00:01:46,200
+and Claude hands Asha the link to decide.
+
+49
+00:01:46,850 --> 00:01:48,038
+On her dashboard
+
+50
+00:01:48,038 --> 00:01:49,872
+Asha sees Claude's request
+
+51
+00:01:49,872 --> 00:01:51,652
+with the items and the reason
+
+52
+00:01:51,652 --> 00:01:52,618
+and approves it.
+
+53
+00:01:52,618 --> 00:01:54,795
+The limits live in the store
+
+54
+00:01:54,795 --> 00:01:55,779
+not in the model.
+
+55
+00:01:55,779 --> 00:01:56,867
+When she's done
+
+56
+00:01:56,867 --> 00:01:58,871
+she revokes Claude's access
+
+57
+00:01:58,871 --> 00:02:00,942
+and its very next call is refused.
+
+58
+00:02:00,942 --> 00:02:03,223
+Every step, allowed or denied
+
+59
+00:02:03,223 --> 00:02:05,062
+is in the activity log.
+
+60
+00:02:05,710 --> 00:02:07,843
+Under the hood, stock and wallet
+
+61
+00:02:07,843 --> 00:02:10,243
+balances are guarded in the database
+
+62
+00:02:10,243 --> 00:02:11,801
+so they can never go negative.
+
+63
+00:02:11,801 --> 00:02:15,109
+A retried checkout returns the same receipt
+
+64
+00:02:15,109 --> 00:02:16,507
+so nothing is charged twice.
+
+65
+00:02:16,507 --> 00:02:19,359
+An approval is void if the cart changes.
+
+66
+00:02:19,359 --> 00:02:21,109
+And eighty-eight tests
+
+67
+00:02:21,109 --> 00:02:22,509
+plus a scripted agent
+
+68
+00:02:22,509 --> 00:02:24,825
+check every guard on every run.
+
+69
+00:02:25,450 --> 00:02:27,476
+Green Basket is one store.
+
+70
+00:02:27,476 --> 00:02:29,223
+The layer is the road:
+
+71
+00:02:29,223 --> 00:02:31,168
+identity, permissions and payments
+
+72
+00:02:31,168 --> 00:02:33,790
+that any store can give to agents.
+
+73
+00:02:33,790 --> 00:02:36,406
+Claude reaches it through remote MCP
+
+74
+00:02:36,406 --> 00:02:38,210
+and agents in the browser reach
+
+75
+00:02:38,210 --> 00:02:40,255
+the same tools through WebMCP
+
+76
+00:02:40,255 --> 00:02:41,929
+behind the same guards.
+
+77
+00:02:41,929 --> 00:02:44,612
+Agents should be first-class customers.
+
+78
+00:02:44,612 --> 00:02:46,409
+Green Basket shows how.
+
+79
+00:02:47,030 --> 00:02:50,056
+Green Basket was built by Gradient AI Labs:
+
+80
+00:02:50,056 --> 00:02:52,479
+Jeomon George, Maria Paul T
+
+81
+00:02:52,479 --> 00:02:55,516
+Mohammed Rishal C, and Rasia Naseem.
+
+82
+00:02:55,516 --> 00:02:57,089
+Thank you for watching.

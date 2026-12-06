@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Green Basket · Claude connector</title>
+<style>
+  :root{
+    --bg:#f3f5ee; --paper:#ffffff; --ink:#13251a; --muted:#5b6b60; --faint:#8a988e; --line:#dfe5da;
+    --green:#15803d; --green-d:#14532d; --green-dd:#0d3a20; --green-l:#e3f6e8; --green-ll:#f1faf3;
+    --amber:#b45309; --amber-l:#fff6e0; --amber-line:#f5d48a; --red:#b91c1c; --red-l:#fdecec;
+    --radius:20px; --shadow:0 1px 2px rgba(19,37,26,.05),0 8px 24px rgba(19,37,26,.06);
+    --mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:var(--bg);color:var(--ink);font:15.5px/1.55 "Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif;
+    background-image:radial-gradient(1200px 500px at 85% -10%,#dff3e4 0,transparent 60%),radial-gradient(900px 400px at -10% 110%,#e8f0dd 0,transparent 60%)}
+  .app{height:100%;display:grid;grid-template-rows:auto 1fr;max-width:1360px;margin:0 auto;padding:0 28px}
+
+  /* header */
+  header{display:flex;align-items:center;gap:14px;padding:20px 4px 18px}
+  .logo{width:40px;height:40px;border-radius:12px;background:var(--green);display:grid;place-items:center;box-shadow:0 6px 16px rgba(21,128,61,.28)}
+  .brand b{display:block;font-size:19px;letter-spacing:-.01em;color:var(--green-d)}
+  .brand span{font-size:13px;color:var(--muted)}
+  .live{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);background:var(--paper);
+    border:1px solid var(--line);border-radius:999px;padding:7px 14px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--faint)}
+  .dot.on{background:#22c55e;box-shadow:0 0 0 4px rgba(34,197,94,.18)}
+
+  .main{display:grid;grid-template-columns:1fr 340px;gap:24px;min-height:0;padding-bottom:24px}
+
+  /* chat column */
+  .chat{background:var(--paper);border:1px solid var(--line);border-radius:26px;box-shadow:var(--shadow);display:grid;grid-template-rows:1fr auto;min-height:0;overflow:hidden}
+  #log{overflow-y:auto;padding:30px 34px 10px;scroll-behavior:smooth}
+  .empty{max-width:560px;margin:8vh auto 0;text-align:center}
+  .empty h1{font-size:30px;letter-spacing:-.02em;color:var(--green-d);margin:16px 0 8px}
+  .empty p{color:var(--muted)}
+  .row{display:flex;margin:14px 0;gap:12px}
+  .row.user{justify-content:flex-end}
+  .bubble{max-width:72%;padding:12px 17px;border-radius:20px;white-space:pre-wrap;word-wrap:break-word}
+  .user .bubble{background:var(--green-d);color:#f1faf3;border-bottom-right-radius:6px}
+  .avatar{flex:none;width:32px;height:32px;border-radius:10px;background:var(--green-l);color:var(--green-d);display:grid;place-items:center;font-weight:800;font-size:14px;margin-top:2px}
+  .turn{flex:1;min-width:0;max-width:86%}
+  .say{color:var(--ink)}
+  .say p+p,.say ul,.say ol{margin-top:8px}
+  .say ul,.say ol{padding-left:22px}
+  .say strong{color:var(--green-dd)}
+  .say code{font-family:var(--mono);font-size:13px;background:var(--green-ll);padding:1px 6px;border-radius:6px}
+
+  /* tool calls */
+  .tool{display:inline-flex;align-items:center;gap:8px;margin:4px 6px 4px 0;padding:6px 12px 6px 9px;border-radius:999px;
+    background:var(--green-ll);border:1px solid #cfe9d6;font-size:13px;color:var(--green-d);max-width:100%}
+  .tool .n{font-family:var(--mono);font-weight:600}
+  .tool .a{font-family:var(--mono);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px}
+  .tool .s{width:16px;height:16px;flex:none;border-radius:50%;border:2px solid #9fd5ae;border-top-color:var(--green);animation:spin .8s linear infinite}
+  .tool.ok .s{animation:none;border:none;background:var(--green) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' stroke='white' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") center/14px no-repeat}
+  .tool.bad{background:var(--red-l);border-color:#f3c4c4;color:var(--red)}
+  .tool.bad .s{animation:none;border:none;background:var(--red) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5 5l6 6M11 5l-6 6' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center/14px no-repeat}
+  .tool.wait{background:var(--amber-l);border-color:var(--amber-line);color:var(--amber)}
+  .tool.wait .s{animation:none;border:none;background:var(--amber) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 4.5v7M10 4.5v7' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center/14px no-repeat}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* cards */
+  .card{margin:10px 0 6px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;max-width:520px}
+  .card h4{display:flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:12px 16px 8px}
+  .card ul{list-style:none;padding:0 16px}
+  .card li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px dashed var(--line);font-size:14px}
+  .card li:first-child{border-top:none}
+  .card .tot{display:flex;justify-content:space-between;padding:11px 16px;background:var(--green-ll);font-weight:700;color:var(--green-d)}
+  .card.receipt{border-color:#bfe3c9}
+  .card.receipt .tot{background:var(--green);color:#fff}
+  .card .meta{padding:0 16px 12px;font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .card.approval{border-color:var(--amber-line);background:var(--amber-l)}
+  .card.approval h4{color:var(--amber)}
+  .card.approval p{padding:0 16px 6px;font-size:14px;color:#7a3e06}
+  .card.approval .tot{background:#ffe9b3;color:#6b3505}
+  .btn{display:inline-flex;align-items:center;gap:8px;margin:10px 16px 14px;padding:9px 16px;border-radius:12px;border:none;cursor:pointer;
+    font:600 14px/1 inherit;text-decoration:none;background:var(--amber);color:#fff}
+  .notice{margin:8px 0;padding:10px 14px;border-radius:12px;background:var(--red-l);color:var(--red);font-size:14px}
+
+  /* composer */
+  .composer{border-top:1px solid var(--line);padding:14px 20px 18px;background:linear-gradient(#fff,#fbfcf9)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  .chip{border:1px solid var(--line);background:#fff;color:var(--green-d);border-radius:999px;padding:7px 13px;font:500 13px/1 inherit;cursor:pointer;transition:.15s}
+  .chip:hover{border-color:var(--green);background:var(--green-ll)}
+  form{display:flex;gap:10px;align-items:flex-end;background:#fff;border:1.5px solid var(--line);border-radius:18px;padding:8px 8px 8px 16px;transition:.15s}
+  form:focus-within{border-color:var(--green);box-shadow:0 0 0 4px rgba(21,128,61,.12)}
+  textarea{flex:1;border:none;outline:none;resize:none;font:inherit;color:var(--ink);max-height:140px;padding:8px 0;background:transparent}
+  .send{width:42px;height:42px;border-radius:13px;border:none;background:var(--green);cursor:pointer;display:grid;place-items:center;flex:none;transition:.15s}
+  .send:hover{background:var(--green-d)}
+  .send:disabled{background:#b9cdbf;cursor:default}
+
+  /* connector panel */
+  aside{display:flex;flex-direction:column;gap:16px;min-height:0;overflow-y:auto}
+  .panel{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 20px}
+  .panel h3{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:12px}
+  .agent{display:flex;align-items:center;gap:12px}
+  .agent .avatar{width:40px;height:40px;border-radius:12px;font-size:16px;background:var(--green-d);color:#e3f6e8}
+  .agent b{display:block}
+  .agent span{font-size:13px;color:var(--muted)}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:13.5px;margin-top:14px}
+  .kv dt{color:var(--muted)}
+  .kv dd{text-align:right;font-weight:600}
+  .bar{height:8px;border-radius:99px;background:#e6ece3;overflow:hidden;margin:14px 0 6px}
+  .bar i{display:block;height:100%;width:0;background:var(--green);border-radius:99px;transition:width .6s}
+  .bar.over i{background:var(--amber)}
+  .barl{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted)}
+  .scopes{display:flex;flex-wrap:wrap;gap:6px}
+  .scopes code{font-family:var(--mono);font-size:11.5px;background:var(--green-ll);color:var(--green-d);border:1px solid #d3ecd9;padding:3px 8px;border-radius:7px}
+  .url{font-family:var(--mono);font-size:12px;color:var(--green-d);background:var(--green-ll);border-radius:10px;padding:8px 10px;word-break:break-all}
+  .small{font-size:12.5px;color:var(--muted);margin-top:10px}
+  .ghost{width:100%;margin-top:12px;padding:10px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--green-d);font:600 13.5px/1 inherit;cursor:pointer}
+  .ghost:hover{border-color:var(--green);background:var(--green-ll)}
+  a.link{color:var(--green);font-weight:600}
+  @media (max-width:980px){.main{grid-template-columns:1fr}aside{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo"><svg width="24" height="24" viewBox="0 0 64 64"><path d="M12 26h40l-5 21a4 4 0 0 1-3.9 3H20.9a4 4 0 0 1-3.9-3z" fill="#fff"/><path d="M21 26l9-13M43 26l-9-13" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"/><path d="M26 34v9M32 34v9M38 34v9" stroke="#15803d" stroke-width="3.5" stroke-linecap="round"/></svg></div>
+    <div class="brand"><b>Green Basket</b><span>Claude, shopping through the store's MCP connector</span></div>
+    <div class="live"><i class="dot" id="dot"></i><span id="live">Connecting…</span></div>
+  </header>
+
+  <div class="main">
+    <section class="chat">
+      <div id="log">
+        <div class="empty" id="empty">
+          <div class="logo" style="margin:0 auto;width:56px;height:56px;border-radius:16px"><svg width="32" height="32" viewBox="0 0 64 64"><path d="M12 26h40l-5 21a4 4 0 0 1-3.9 3H20.9a4 4 0 0 1-3.9-3z" fill="#fff"/><path d="M21 26l9-13M43 26l-9-13" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"/></svg></div>
+          <h1>What should Claude buy?</h1>
+          <p>Claude shops with its own capped access, never your password. Anything over its limit waits for your approval.</p>
+        </div>
+      </div>
+      <div class="composer">
+        <div class="chips" id="chips">
+          <button class="chip">What can you spend for me?</button>
+          <button class="chip">Buy 1.5 kg tomatoes and 2 litres of milk</button>
+          <button class="chip">Get me 15 kg of tomatoes</button>
+          <button class="chip">Show my past orders</button>
+        </div>
+        <form id="form">
+          <textarea id="input" rows="1" placeholder="Ask Claude to shop for you…"></textarea>
+          <button class="send" id="send" aria-label="Send"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </form>
+      </div>
+    </section>
+
+    <aside>
+      <div class="panel">
+        <h3>Connected agent</h3>
+        <div class="agent"><div class="avatar">C</div><div><b id="agentName">Claude (chat)</b><span id="actingFor">acting for …</span></div></div>
+        <div class="bar" id="bar"><i id="barFill"></i></div>
+        <div class="barl"><span id="spent">₹0 spent</span><span id="cap">of ₹0</span></div>
+        <dl class="kv">
+          <dt>Per order</dt><dd id="perOrder">–</dd>
+          <dt>Still allowed</dt><dd id="remaining">–</dd>
+          <dt>Wallet</dt><dd id="wallet">–</dd>
+        </dl>
+      </div>
+      <div class="panel">
+        <h3>Permissions</h3>
+        <div class="scopes" id="scopes"></div>
+        <p class="small">Anything outside these is refused by the store, whatever the model asks for.</p>
+      </div>
+      <div class="panel">
+        <h3>MCP connector</h3>
+        <div class="url" id="mcpUrl">–</div>
+        <p class="small">Model <code id="model">–</code>. Approvals happen on <a class="link" id="storeLink" target="_blank" href="#">the AI Agents page</a>, under the person's own login.</p>
+        <button class="ghost" id="reset">New session with fresh access</button>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const log = $('log'), input = $('input'), send = $('send');
+const inr = v => '₹' + Number(v || 0).toLocaleString('en-IN', {minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2});
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let busy = false;
+
+function md(text){
+  const lines = esc(text).split('\n'); let html = '', list = null;
+  for (const raw of lines){
+    const line = raw.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/`([^`]+)`/g,'<code>$1</code>');
+    const bullet = line.match(/^\s*[-*]\s+(.*)/), num = line.match(/^\s*\d+\.\s+(.*)/);
+    if (bullet || num){ const t = bullet ? 'ul' : 'ol'; if (list !== t){ if (list) html += `</${list}>`; html += `<${t}>`; list = t } html += `<li>${(bullet||num)[1]}</li>`; continue }
+    if (list){ html += `</${list}>`; list = null }
+    if (line.trim()) html += `<p>${line}</p>`;
+  }
+  return html + (list ? `</${list}>` : '');
+}
+
+function scrollDown(){ log.scrollTop = log.scrollHeight }
+
+function addUser(text){
+  $('empty')?.remove();
+  log.insertAdjacentHTML('beforeend', `<div class="row user"><div class="bubble">${esc(text)}</div></div>`);
+  scrollDown();
+}
+
+function newTurn(){
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = '<div class="avatar">C</div><div class="turn"></div>';
+  log.appendChild(row);
+  return row.querySelector('.turn');
+}
+
+function argText(input){
+  return Object.entries(input || {}).filter(([k]) => k !== 'idempotency_key' || true)
+    .map(([k, v]) => `${k}: ${typeof v === 'string' && v.length > 14 && k.endsWith('id') ? v.slice(0, 8) + '…' : JSON.stringify(v)}`).join(', ');
+}
+
+function qty(i){
+  const u = i.unit || i.unit_name || '';
+  return `${esc(i.quantity)} ${/kg|litre/i.test(u) ? esc(u) : '×'} ${esc(i.name)}`;
+}
+
+function cardFor(name, ok, data){
+  if (!ok || !data) return '';
+  if (data.status === 'approval_required'){
+    const items = (data.items || []).map(i => `<li><span>${qty(i)}</span><span>${inr(i.line_total_inr)}</span></li>`).join('');
+    const why = data.reason === 'over_per_order_cap' ? 'More than its per-order limit.' : 'This would take it past its total limit.';
+    return `<div class="card approval"><h4>Waiting for your approval</h4><p>${why} Nothing has been spent.</p><ul>${items}</ul>
+      <div class="tot"><span>Needs approval</span><span>${inr(data.amount_inr)}</span></div>
+      <a class="btn" target="_blank" href="${esc(data.approval_url)}">Review and approve</a></div>`;
+  }
+  const receipt = data.receipt && data.receipt.receipt ? data.receipt.receipt : data.receipt;
+  if ((data.status === 'completed' || data.status === 'approved') && receipt){
+    const total = receipt.total_inr ?? (receipt.total_paise != null ? receipt.total_paise / 100 : null);
+    const items = (receipt.items || []).map(i => `<li><span>${qty(i)}</span><span>${inr(i.line_total_inr ?? (i.line_total_paise/100))}</span></li>`).join('');
+    return `<div class="card receipt"><h4>✓ Paid${data.replayed ? ' · retry, not charged again' : ''}</h4>${items ? `<ul>${items}</ul>` : ''}
+      <div class="tot"><span>Total</span><span>${total != null ? inr(total) : ''}</span></div>
+      <div class="meta" style="padding-top:10px">${esc(receipt.receipt_id || '')} · signed receipt</div></div>`;
+  }
+  if (Array.isArray(data.items) && data.total_inr !== undefined && ['view_cart','add_to_cart','remove_from_cart'].includes(name)){
+    if (!data.items.length) return `<div class="card"><h4>Basket</h4><div class="meta">Empty</div></div>`;
+    const items = data.items.map(i => `<li><span>${qty(i)}</span><span>${inr(i.line_total_inr)}</span></li>`).join('');
+    return `<div class="card"><h4>Basket</h4><ul>${items}</ul><div class="tot"><span>Total</span><span>${inr(data.total_inr)}</span></div></div>`;
+  }
+  return '';
+}
+
+async function chat(text){
+  if (busy || !text.trim()) return;
+  busy = true; send.disabled = true; input.value = ''; autosize();
+  addUser(text);
+  const turn = newTurn();
+  let say = null, pending = {};
+  const ensureSay = () => { if (!say){ say = document.createElement('div'); say.className = 'say'; say.dataset.raw = ''; turn.appendChild(say) } return say };
+  const endSay = () => { say = null };
+  try {
+    const res = await fetch('/api/chat', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({message: text})});
+    const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
+    while (true){
+      const {value, done} = await reader.read(); if (done) break;
+      buf += dec.decode(value, {stream: true});
+      let i;
+      while ((i = buf.indexOf('\n\n')) >= 0){
+        const line = buf.slice(0, i); buf = buf.slice(i + 2);
+        if (!line.startsWith('data: ')) continue;
+        const ev = JSON.parse(line.slice(6));
+        if (ev.type === 'text'){ const s = ensureSay(); s.dataset.raw += ev.text; s.innerHTML = md(s.dataset.raw) }
+        else if (ev.type === 'tool_start'){
+          endSay();
+          const chip = document.createElement('div'); chip.className = 'tool';
+          chip.innerHTML = `<i class="s"></i><span class="n">${esc(ev.name)}</span><span class="a"></span>`;
+          turn.appendChild(chip); pending[ev.id] = chip;
+        }
+        else if (ev.type === 'tool_call'){ const c = pending[ev.id]; if (c) c.querySelector('.a').textContent = argText(ev.input) }
+        else if (ev.type === 'tool_result'){
+          const c = pending[ev.id];
+          if (c){
+            const waiting = ev.ok && ev.data && ev.data.status === 'approval_required';
+            c.classList.add(waiting ? 'wait' : (ev.ok ? 'ok' : 'bad'));
+            if (!ev.ok){ const msg = ev.data?.error?.message || ev.data?.message || 'refused'; c.querySelector('.a').textContent = msg }
+            const card = cardFor(ev.name, ev.ok, ev.data);
+            if (card) c.insertAdjacentHTML('afterend', card);
+          }
+          refreshStatus();
+        }
+        else if (ev.type === 'notice' || ev.type === 'error'){ endSay(); turn.insertAdjacentHTML('beforeend', `<div class="notice">${esc(ev.text)}</div>`) }
+        scrollDown();
+      }
+    }
+  } catch (e){
+    turn.insertAdjacentHTML('beforeend', `<div class="notice">Could not reach the chat server.</div>`);
+  }
+  busy = false; send.disabled = false; input.focus(); refreshStatus();
+}
+
+async function refreshStatus(data){
+  try { data = data || await (await fetch('/api/status')).json() } catch { data = {connected: false} }
+  $('dot').classList.toggle('on', !!data.connected);
+  $('live').textContent = data.connected ? 'Connected over MCP' : 'Not connected';
+  $('mcpUrl').textContent = data.mcp_url || '–';
+  $('model').textContent = data.model || '–';
+  if (data.store_url) $('storeLink').href = data.store_url + '/user/customer/dashboard/agents';
+  const me = data.me; if (!me) return;
+  const lim = me.limits || me;
+  $('agentName').textContent = me.agent_name || 'Claude (chat)';
+  $('actingFor').textContent = 'acting for ' + (me.acting_for || '…');
+  $('perOrder').textContent = inr(lim.per_order_cap_inr);
+  $('remaining').textContent = inr(lim.remaining_inr);
+  $('wallet').textContent = me.wallet_balance_inr != null ? inr(me.wallet_balance_inr) : '–';
+  $('spent').textContent = inr(lim.spent_inr) + ' spent';
+  $('cap').textContent = 'of ' + inr(lim.total_cap_inr);
+  const pct = lim.total_cap_inr ? Math.min(100, 100 * lim.spent_inr / lim.total_cap_inr) : 0;
+  $('barFill').style.width = pct + '%';
+  $('bar').classList.toggle('over', lim.spent_inr > lim.total_cap_inr);
+  $('scopes').innerHTML = (me.scopes || []).map(s => `<code>${esc(s)}</code>`).join('');
+}
+
+function autosize(){ input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 140) + 'px' }
+input.addEventListener('input', autosize);
+input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); chat(input.value) } });
+$('form').addEventListener('submit', e => { e.preventDefault(); chat(input.value) });
+$('chips').addEventListener('click', e => { if (e.target.classList.contains('chip')) chat(e.target.textContent) });
+$('reset').addEventListener('click', async () => {
+  if (busy) return;
+  const data = await (await fetch('/api/reset', {method: 'POST'})).json();
+  log.innerHTML = ''; refreshStatus(data);
+});
+refreshStatus();
+</script>
+</body>
+</html>

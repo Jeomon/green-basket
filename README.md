@@ -5,6 +5,20 @@ agent needs to shop for a person: a limited, revocable delegation instead of a p
 human approval step, a wallet, idempotent checkout with signed receipts, an audit log, and a remote MCP server.
 See `AGENT_FIRST_PLAN.md` for the reasoning and what is still to do.
 
+## Demo
+[![Green Basket demo video, 2:58](docs/video-thumbnail.png)](docs/green-basket-presentation.mp4)
+
+<!-- To play the video inline on GitHub: edit this file on github.com, drag docs/green-basket-presentation.mp4
+     onto this line, and commit. GitHub replaces it with a player. -->
+
+A 3-minute walkthrough (with subtitles: [`.srt`](docs/green-basket-presentation.srt)): Asha gives an agent capped
+access, real Claude shops through the store's MCP connector, a purchase over the limit waits for her approval, and
+she revokes access and reads the activity log.
+
+Slides: [PDF](docs/Green-Basket-Gradient-AI-Labs.pdf) · [PowerPoint](docs/Green-Basket-Gradient-AI-Labs.pptx)
+
+**Team: Gradient AI Labs**: Jeomon George, Maria Paul T, Mohammed Rishal C, Rasia Naseem
+
 ## Quick start (sandbox: no Redis, Celery worker or mail server)
 Needs Python 3.13 and Node. Run each block in its own terminal.
 
@@ -46,6 +60,25 @@ cd mcp-server && .venv/bin/python demo.py          # a scripted agent plays the 
 cd backend-server && .venv/bin/python -m pytest tests  # 88 tests: agent API, proofs, memory, payments, OAuth, red team
 cd backend-server && .venv/bin/python -m tests.red_team  # scoreboard of 11 attacks (injection, cap splitting, replay, races)
 ```
+
+### Try it with Claude
+`presentation/chat` is a small chat page where Claude shops for Asha through the MCP server, with a capped
+delegation it gets on first use (₹500 per order, ₹600 in total). Tool calls, the basket, receipts and approval
+requests show as cards, beside a panel with Claude's limits. It needs the backend and MCP server running, and
+Claude credentials: run `ant auth login`, or set `ANTHROPIC_API_KEY` in the shell that starts it (never commit it).
+```shell
+cd presentation/chat
+uv venv --python 3.13 .venv && uv pip install --python .venv/bin/python -r requirements.txt
+.venv/bin/python server.py          # http://127.0.0.1:8090
+```
+Try "Buy 1.5 kg tomatoes and 2 litres of milk", then "Get me 15 kg of tomatoes": the second is over the
+per-order cap, so checkout waits for approval on **Dashboard > AI Agents**.
+
+### Rebuilding the video
+`presentation/script.md` has the narration. With a freshly seeded backend and the servers above running,
+`presentation/record2.py` records the footage, `sfx_times.py` finds the moments for the sound effects, and
+`assemble.py <ffmpeg>` cuts it to the voiceover and adds subtitles and music into `docs/`. The voiceover, music and
+sound effects (in `presentation/build/`, not committed) were made with ElevenLabs.
 
 ## How an agent connects
 - **Sign in (OAuth):** add the MCP address as a custom connector and click "Sign in". Green Basket shows its consent page:

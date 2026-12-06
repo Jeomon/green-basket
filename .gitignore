@@ -10,6 +10,13 @@ frontend-server/dist/
 
 # Runtime data and secrets
 .env
+.env.*
+!.env.example
 *.sqlite3
 backend-server/celerybeat-schedule*
 backend-server/temp/
+
+# Presentation working files (footage, voiceover, frames) and local copies of the deck; finals live in docs/
+presentation/build/
+presentation/deck/*.pptx
+presentation/deck/*.pdf
