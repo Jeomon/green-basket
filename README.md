@@ -193,5 +193,5 @@ Visit [localhost:8025](localhost:8025) to access the MailHog server.
 ```bash
 sudo service redis-server start
 ```
-## Contact
-For inquiries, reach out to [21f1000731@ds.study.iitm.ac.in](mailto:21f1000731@ds.study.iitm.ac.in)
+## Team
+Built by **Gradient AI Labs** ([gradlabs.in](https://gradlabs.in)): Jeomon George, Maria Paul T, Mohammed Rishal C, Rasia Naseem
