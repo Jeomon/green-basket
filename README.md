@@ -6,12 +6,11 @@ human approval step, a wallet, idempotent checkout with signed receipts, an audi
 See `AGENT_FIRST_PLAN.md` for the reasoning and what is still to do.
 
 ## Demo
-[![Green Basket demo video, 2:58](docs/video-thumbnail.png)](docs/green-basket-presentation.mp4)
+https://github.com/user-attachments/assets/2fe504a3-829f-4807-8734-81753ebc3971
 
-<!-- To play the video inline on GitHub: edit this file on github.com, drag docs/green-basket-presentation.mp4
-     onto this line, and commit. GitHub replaces it with a player. -->
+Full quality: [1080p video (27 MB)](docs/green-basket-presentation.mp4) · [subtitles (`.srt`)](docs/green-basket-presentation.srt)
 
-A 3-minute walkthrough (with subtitles: [`.srt`](docs/green-basket-presentation.srt)): Asha gives an agent capped
+A 3-minute walkthrough: Asha gives an agent capped
 access, real Claude shops through the store's MCP connector, a purchase over the limit waits for her approval, and
 she revokes access and reads the activity log.
 
