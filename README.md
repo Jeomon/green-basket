@@ -1,5 +1,7 @@
 # Green Basket: a grocery store an AI agent can safely buy from
 
+![Green Basket store front: "Fill your basket, or let an agent do it for you."](docs/store-front.jpg)
+
 Green Basket started as the Paper Basket grocery app (one admin, store managers, customers) and adds what an
 agent needs to shop for a person: a limited, revocable delegation instead of a password, spend caps with a
 human approval step, a wallet, idempotent checkout with signed receipts, an audit log, and a remote MCP server.
@@ -108,9 +110,6 @@ sound effects (in `presentation/build/`, not committed) were made with ElevenLab
 - **Quantities:** products sold per Kg or Litre take quarter steps (0.25); everything else whole units.
 
 The rest of this file is the original Paper Basket documentation, parts of which are out of date.
-
-## DB Diagram
-<img src="./DB-diagram.svg" alt="DB Diagram">
 
 ## Frontend server
 ### Prerequisites
